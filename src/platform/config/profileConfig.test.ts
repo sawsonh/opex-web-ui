@@ -159,6 +159,17 @@ describe('problem reporting', () => {
     );
   });
 
+  it('reports each invalid development identity, not only the first', () => {
+    const result = parseProfileConfig({
+      ...LOCAL_ENV,
+      VITE_LOCAL_IDENTITIES: JSON.stringify([
+        { label: 'a', pool: 'other', token: 'x.y.z' },
+        { label: 'b', pool: 'main', token: 'not-a-jwt' },
+      ]),
+    });
+    expect(problemVariables(result).filter((v) => v === 'VITE_LOCAL_IDENTITIES')).toHaveLength(2);
+  });
+
   it('gives a reason for each problem without echoing any value', () => {
     const secretToken = 'c2VjcmV0.dG9rZW4.dmFsdWU';
     const result = parseProfileConfig({

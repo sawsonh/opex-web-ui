@@ -126,12 +126,12 @@ function parseCognito(env: ProfileEnv, problems: Problems): AuthConfig | undefin
 }
 
 function parseIdentity(entry: unknown): LocalIdentity | string {
-  if (typeof entry !== 'object' || entry === null) return 'has an entry that is not an object';
+  if (typeof entry !== 'object' || entry === null) return 'is not an object';
   const { label, pool, token } = entry as Record<string, unknown>;
-  if (typeof label !== 'string' || label === '') return 'has an entry without a label';
-  if (pool !== 'main' && pool !== 'admin') return 'has an entry whose pool is not main or admin';
+  if (typeof label !== 'string' || label === '') return 'has no label';
+  if (pool !== 'main' && pool !== 'admin') return 'has a pool that is not main or admin';
   if (typeof token !== 'string' || !JWT.test(token)) {
-    return 'has an entry whose token is not a well-formed JWT';
+    return 'has a token that is not a well-formed JWT';
   }
   return { label, pool, token };
 }
@@ -160,17 +160,14 @@ function parseLocal(env: ProfileEnv, problems: Problems): AuthConfig | undefined
   }
 
   const identities: LocalIdentity[] = [];
-  for (const entry of parsed) {
+  (parsed as unknown[]).forEach((entry, index) => {
     const identity = parseIdentity(entry);
-    if (typeof identity === 'string') {
-      problems.add(variable, identity);
-      return undefined;
-    }
-    identities.push(identity);
-  }
+    if (typeof identity === 'string')
+      problems.add(variable, `entry ${String(index + 1)} ${identity}`);
+    else identities.push(identity);
+  });
   if (new Set(identities.map((identity) => identity.label)).size !== identities.length) {
     problems.add(variable, 'has duplicate labels');
-    return undefined;
   }
   return problems.list.length > 0 ? undefined : { kind: 'local', identities };
 }
