@@ -59,7 +59,7 @@ Design: `auth-session-design.md`
 ## Capabilities
 
 - [ ] **AUTH-CAP-001**: The `can(user, capability, tenant)` function shall grant `viewReporting` and `viewInsights` to the demo state only for the tenant named in the current `/demo/{tenantId}` route, to an editor for their listed tenants, and to the administrator for any tenant.
-- [ ] **AUTH-CAP-002**: The `can` function shall grant `viewImprovement`, `editTenantConfiguration`, `requestInsightsRun`, `giveAnomalyFeedback`, and `writeImprovementTickets` to an editor for their listed tenants and to the administrator for any tenant, and never to the demo state.
+- [ ] **AUTH-CAP-002**: The `can` function shall grant `viewImprovement`, `editTenantConfiguration`, `requestInsightsRun` (requesting and rerunning insights runs), `giveAnomalyFeedback`, and `writeImprovementTickets` to an editor for their listed tenants and to the administrator for any tenant, and never to the demo state.
 - [ ] **AUTH-CAP-003**: The `can` function shall grant `readAccessRequests` and `manageTenants` only to the administrator.
 - [ ] **AUTH-CAP-004**: The `can` function shall grant `submitAccessRequest` in every session state.
 

@@ -150,7 +150,7 @@ Each area renders its own data failures inside its panels; the shell provides th
 ### Deferred
 1. The earliest date with data, and whether the API's range parameters are calendar dates or UTC instants — affects the custom range's lower bound and how a local range is sent.
 2. The endpoints for the administrator's tenant list and for an editor's tenant details (name, type).
-3. Whether the insights area shares the top bar's date range or selects a report independently — follows the insights contract.
+3. How the insights area chooses which report to read — follows the insights contract. Insights run requests use their own date range picker, limited to 60 days, so the top bar's date range does not constrain them.
 
 ## References
 

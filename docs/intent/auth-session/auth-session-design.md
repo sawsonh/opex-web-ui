@@ -119,6 +119,8 @@ can(user: UserContext | 'demo', capability: Capability, tenant: TenantId): boole
 | `readAccessRequests`, `manageTenants` (list and create tenants) | — | — | ✓ |
 | `submitAccessRequest` | ✓ | ✓ | ✓ |
 
+`requestInsightsRun` covers both requesting a new insights run and rerunning an existing report.
+
 A `can` that returns `false` hides or disables the control; it never replaces the API's authorization.
 
 ## Tab Handoff and Sign-out Across Tabs

@@ -251,7 +251,7 @@ One adapter in `platform/auth` maps a token to the user context; nothing else re
 | View reporting dimensions | demo tenant | own tenants | every tenant |
 | View insights | demo tenant | own tenants | every tenant |
 | View improvement tickets | | own tenants | every tenant |
-| Edit tenant configuration; request insights runs; give anomaly feedback; create and advance improvement tickets | | own tenants | every tenant |
+| Edit tenant configuration; request and rerun insights runs; give anomaly feedback; create and advance improvement tickets | | own tenants | every tenant |
 | Read access requests; list and create tenants | | | ✓ |
 | Submit an access request | ✓ | ✓ | ✓ |
 
@@ -285,7 +285,19 @@ sequenceDiagram
 ### Insights runs and the paused state
 
 - An editor, for one of their tenants, or the administrator, for any tenant, requests an insights run for a tenant and date range; `opex-web-api` records the run as a report document and starts the workflow run. Demo visitors see no run action.
-- The UI shows a run's progress from the report document's status, as the API serves it. A date range ending after the tenant's latest aggregated date is rejected by the API, and the UI shows that reason.
+- The run request has its own date range picker, separate from the top bar's, limited to the report period rule (at most 60 days); its presets are those that fit within it. The top bar's longer ranges for reporting dimensions are unaffected. A date range ending after the tenant's latest aggregated date is rejected by the API, and the UI shows that reason.
+- The UI shows a run's progress from the report document's status, as the API serves it:
+
+| Status | Meaning | Rerun offered (to those who may request runs) |
+|---|---|---|
+| `ANALYZING` | The workflow is analyzing; the report has no anomalies yet | No |
+| `PENDING_FEEDBACK` | Anomalies are flagged and await feedback | Yes — reruns the analysis |
+| `PUBLISHING` | The workflow is publishing the report | No |
+| `FINAL` | The report is published | Yes — reruns publishing |
+| `FAILED` | A workflow run failed | Yes — reruns the workflow that failed |
+
+- While a report is `ANALYZING` — including after a rerun of its analysis — it has no anomalies, and the UI shows no anomaly feedback questionnaire until the report is `PENDING_FEEDBACK` again.
+- When a rerun of publishing fails on a report that was `FINAL`, the report keeps its previous summary. The UI shows that summary together with the failure and the rerun action.
 - When the API reports insights as paused by the monthly budget guard — from the guard's status or from a refused run — the insights area shows users who can request runs that insights are paused until the first of next month, with the resume date the API reports, in place of a generic error. Other areas keep working.
 
 ### Writes
@@ -323,6 +335,7 @@ Limits that `opex-web-api` enforces and the UI also enforces, so a user learns o
 | Source-system items collected per source system per tenant (GitHub repos, SonarQube projects, Jira projects, PagerDuty services, …) | 10 | Tenant administration |
 | RCA write-up length | 4,000 characters | Improvement (DMAIC) |
 | Free-text answer length in the anomaly feedback questionnaire | 1,000 characters | Insights |
+| Report period length for an insights run request | At most 60 days, counting both ends (end − start ≤ 59 days) | Insights |
 
 - Each limit is a named constant in its area's `domain` layer, equal to the value in the OAS schema; a mismatch is a defect in the UI.
 - Characters are counted as Unicode code points, the same way the API counts them.
@@ -509,7 +522,7 @@ Pull requests share one QA environment. A newer QA workflow run cancels any in-p
 - **Tenant endpoints:** the paths of the administrator's tenant list (id, name, type) and tenant creation, and an endpoint through which members read their own tenants' names and types — tenant groups carry only ids.
 - **Date range model:** the earliest date the API holds data for, which bucket granularities (day, week, sprint, month) the API supports for a given date range, and whether range parameters are calendar dates or UTC instants (which fixes how a range chosen in the user's time zone is sent).
 - **Tenant configuration concurrency:** whether the API detects conflicting edits (e.g. a version or ETag) so that two editors cannot silently overwrite each other, and when a saved change takes effect in collection.
-- **Insights contract:** the run-request endpoint, how a tenant's reports are listed and one is chosen for reading (e.g. by date range), whether the date range selected for reporting dimensions also selects the report, the report document's status values, and the shape in which the API reports the paused state and its resume date — defined by `opex-web-api`'s `insights` design.
+- **Insights contract:** the run-request and rerun endpoints, how a tenant's reports are listed and one is chosen for reading (e.g. by date range), how the API indicates that a `FAILED` report still carries a previous summary, and the shape in which the API reports the paused state and its resume date — defined by `opex-web-api`'s `insights` design.
 - **Anomaly feedback (in progress):** the shape of feedback (e.g. confirm, dismiss), the questionnaire's questions and answer types, and how `opex-insights-workflow` consumes it.
 - **DMAIC model:** ticket fields, allowed phase transitions, how RCA tickets and action tickets relate, what makes an improvement verified in Control, and whether tickets link to Jira.
 - **Access-request lifecycle:** whether requests carry statuses the administrator can set in the UI, or remain a read-only log.
