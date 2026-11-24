@@ -34,6 +34,7 @@ describe('formatSampleSize', () => {
     [{ count: 1, noun: 'PR' }, 'based on 1 PR'],
     [{ count: 1204, noun: 'incident' }, 'based on 1,204 incidents'],
     [{ count: 0, noun: 'ticket' }, 'based on 0 tickets'],
+    [{ count: 3, noun: 'incident', lead: 'mean of' }, 'mean of 3 incidents'],
   ])('formats %j as %j', (sample, expected) => {
     expect(formatSampleSize(sample, 'en-US')).toBe(expected);
   });

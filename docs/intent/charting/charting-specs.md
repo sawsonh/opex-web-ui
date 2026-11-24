@@ -21,11 +21,11 @@ Design: `charting-design.md`
 
 ## Formatting
 
-- [ ] **CHART-FMT-001**: The charting formatters shall format `count` values as integers with thousands separators, `percent` values (0–100) with one decimal place and a `%` suffix, `ratio` values with two decimal places, and `duration` values (seconds) in the largest of minutes, hours, or days giving a value of at least 1, with one decimal place.
+- [x] **CHART-FMT-001**: The charting formatters shall format `count` values as integers with thousands separators, `percent` values (0–100) with one decimal place and a `%` suffix, `ratio` values with two decimal places, and `duration` values (seconds) in the largest of minutes, hours, or days giving a value of at least 1, with one decimal place.
 - [ ] **CHART-FMT-002**: The charting formatters shall use the browser's locale for number separators.
 - [ ] **CHART-FMT-003**: A chart's hover shall show the series label, the formatted value, and the full period name.
 - [ ] **CHART-FMT-004**: The charting module shall display time-series x-values (bucket dates) as calendar dates without time-zone conversion, and instants such as `asOf` in the browser's time zone.
-- [ ] **CHART-FMT-005**: When a point has `sampleSize`, its hover shall show "based on {count} {noun}" with the noun pluralized to match the count.
+- [x] **CHART-FMT-005**: When a point has `sampleSize`, its hover shall show "{lead} {count} {noun}", where `lead` is the sample size's `lead` or else "based on", and the noun is pluralized to match the count.
 - [ ] **CHART-FMT-006**: When a point has `details`, its hover shall show each detail as "{label}: {value}" after the value, in order.
 - [ ] **CHART-FMT-007**: When a `pie` slice has `share`, its hover and label shall show that share as the percentage; Plotly's computed percentages shall be turned off, and a slice without `share` shall show its count only.
 

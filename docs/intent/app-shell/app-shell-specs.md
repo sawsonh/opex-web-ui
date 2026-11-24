@@ -45,8 +45,8 @@ Design: `app-shell-design.md`
 
 ## Date range
 
-- [ ] **SHELL-RANGE-001**: The date range domain logic shall resolve presets against today's calendar date in the browser's time zone: `last-7-days` to today − 6 through today, `last-30-days` to today − 29 through today, `last-90-days` to today − 89 through today, `last-quarter` to the first through last day of the previous calendar quarter, and `year-to-date` to 1 January of the current year through today, all inclusive.
-- [ ] **SHELL-RANGE-002**: The date range domain logic shall have no dependency on React or browser APIs other than receiving today's date as input.
+- [x] **SHELL-RANGE-001**: The date range domain logic shall resolve presets against today's calendar date in the browser's time zone: `last-7-days` to today − 6 through today, `last-30-days` to today − 29 through today, `last-90-days` to today − 89 through today, `last-quarter` to the first through last day of the previous calendar quarter, and `year-to-date` to 1 January of the current year through today, all inclusive.
+- [x] **SHELL-RANGE-002**: The date range domain logic shall have no dependency on React or browser APIs other than receiving today's date as input.
 - [ ] **SHELL-RANGE-003**: While an area whose descriptor has `usesDateRange: true` is shown, the top bar shall show the date range control, and the range shall be read from and written to the query string as `range={preset}` or `from={date}&to={date}`.
 - [ ] **SHELL-RANGE-004**: When the query string has no range, the App Shell shall use `last-30-days`.
 - [ ] **SHELL-RANGE-005**: The App Shell shall display the resolved start and end dates beside a preset's name.

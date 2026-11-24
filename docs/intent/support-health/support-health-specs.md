@@ -7,7 +7,7 @@ Design: `support-health-design.md`
 - [ ] **SH-001**: The Support Health dimension shall present `sh.incident-count` "Incident Count" (count, lower is better, flow), `sh.incidents-with-notes` "Incidents with Notes" (count, neutral, flow), `sh.mtta` "MTTA (Mean Time to Acknowledge)" (duration, lower is better, range), and `sh.mttr` "MTTR (Mean Time to Resolve)" (duration, lower is better, range), where "range" tiles show the API's value over the whole date range.
 - [ ] **SH-002**: The Support Health page shall draw Incident Count as bars per bucket, and its tile shall show the API's total for the range.
 - [ ] **SH-003**: The Support Health page shall draw Incidents with Notes as stacked bars per bucket, with notes and without, using the API's counts, and shall not compute a share of incidents with notes.
-- [ ] **SH-004**: When the API provides a bucket's incident count, the MTTA and MTTR chart hovers shall show it ("mean of {n} incidents").
+- [ ] **SH-004**: When the API provides a bucket's incident count, the MTTA and MTTR chart hovers shall show it with the sample-size lead-in "mean of" ("mean of {n} incidents").
 - [ ] **SH-005**: When a bucket has no incidents, the MTTA and MTTR charts shall show a gap labeled "No incidents", never zero.
 - [ ] **SH-006**: When the API separates high- and low-urgency incidents, each Support Health metric shall show one series per urgency, high urgency first.
 - [ ] **SH-007**: When the API returns a metric id the Support Health dimension does not define, the Support Health adapter shall ignore it.

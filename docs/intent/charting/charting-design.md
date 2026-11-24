@@ -40,7 +40,7 @@ type Point =
       y: number;
       partial: boolean;
       share?: number;                     // the API's share of the whole, 0–100 (pie slices)
-      sampleSize?: { count: number; noun: string };  // e.g. { count: 14, noun: 'PR' }
+      sampleSize?: { count: number; noun: string; lead?: string };  // e.g. { count: 14, noun: 'PR' }
       details?: { label: string; value: string }[];  // extra hover lines, e.g. repository, PR title
       link?: { label: string; href: string };        // external link, e.g. 'Open in GitHub'
       ref?: PointRef;
@@ -48,7 +48,7 @@ type Point =
   | { x: CalendarDate | number | string; y: null };  // no data for this bucket
 ```
 
-- `sampleSize` appears in the hover as "based on 14 PRs" (the noun pluralized). It is shown only when the API provides it.
+- `sampleSize` appears in the hover as "based on 14 PRs" (the noun pluralized). A dimension may replace the lead-in "based on" with its own, as Support Health does for means ("mean of 3 incidents"). It is shown only when the API provides it.
 - `details` lines appear in the hover after the value, in order.
 - `link` is offered when the point is clicked, as a plain link opening in a new tab with `rel="noopener noreferrer"`; Charting makes no request to it.
 - A `pie` spec has exactly one series, whose points are the slices. Slice percentages shown are the API's `share`; Plotly's own percentage computation is turned off. A slice without `share` shows its count only.
