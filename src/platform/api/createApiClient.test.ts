@@ -351,6 +351,24 @@ describe('demo-tenant list', () => {
     expect(second).toEqual(first);
     expect(sent).toHaveLength(1);
   });
+
+  it('reports a failed load as an ApiError and does not cache the failure', async () => {
+    server.use(
+      http.get(`${API}/demo-tenants`, () => new HttpResponse('unavailable', { status: 503 }), {
+        once: true,
+      }),
+    );
+    const api = client(credentials('none'));
+    await expect(api.demoTenants()).rejects.toMatchObject({ kind: 'server' });
+    await expect(api.demoTenants()).resolves.toHaveLength(1);
+  });
+
+  it('reports a network failure while loading as network', async () => {
+    server.use(http.get(`${API}/demo-tenants`, () => HttpResponse.error()));
+    await expect(client(credentials('none')).demoTenants()).rejects.toMatchObject({
+      kind: 'network',
+    });
+  });
 });
 
 // @spec API-DEMO-002

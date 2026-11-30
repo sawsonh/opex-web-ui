@@ -1,5 +1,7 @@
-import type { Client } from 'openapi-fetch';
-import type { TenantId } from '../../shared/domain/tenantId';
+import createClient, { type Client, type Middleware } from 'openapi-fetch';
+import { isTenantId, type TenantId } from '../../shared/domain/tenantId';
+import { ApiError, isApiError, type ApiErrorDetails, type RefusalReason } from './apiError';
+import { ACCESS_REQUESTS_PATH, DEMO_READ_ROUTES, DEMO_TENANTS_PATH } from './routes';
 import type { SessionCredentials } from './sessionCredentials';
 
 export interface DemoTenant {
@@ -29,8 +31,270 @@ export interface ApiClient<Paths extends object> {
   invalidateDemoTenants(): void;
 }
 
-export function createApiClient<Paths extends object>(
-  _options: ApiClientOptions,
-): ApiClient<Paths> {
-  throw new Error('Not implemented');
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+function refused(reason: RefusalReason): ApiError {
+  return new ApiError('refused', { reason });
+}
+
+function errorName(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'name' in error
+    ? String(error.name)
+    : undefined;
+}
+
+/** Maps a thrown fetch failure (never an HTTP status) to an `ApiError`. */
+function transportError(error: unknown): ApiError {
+  if (isApiError(error)) return error;
+  const name = errorName(error);
+  if (name === 'TimeoutError') return new ApiError('network', { timedOut: true });
+  if (name === 'AbortError') return new ApiError('aborted');
+  return new ApiError('network', { timedOut: false });
+}
+
+function stringRecord(value: unknown): Readonly<Record<string, readonly string[]>> | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const entries = Object.entries(value).flatMap(([field, messages]): [string, string[]][] => {
+    const list = (Array.isArray(messages) ? messages : [messages]).filter(
+      (message): message is string => typeof message === 'string',
+    );
+    return list.length > 0 ? [[field, list]] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** Maps an HTTP error response and its parsed body (if JSON) to an `ApiError`. */
+function statusError(response: Response, body: unknown): ApiError {
+  const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const detail = typeof record.detail === 'string' ? { detail: record.detail } : {};
+  const { status } = response;
+  switch (status) {
+    case 401:
+      return new ApiError('unauthorized');
+    case 403:
+      return new ApiError('forbidden', detail);
+    case 404:
+      return new ApiError('notFound');
+    case 409:
+      return new ApiError('conflict', detail);
+    case 400:
+    case 422: {
+      const fieldErrors = stringRecord(record.errors);
+      return new ApiError('validation', { ...detail, ...(fieldErrors ? { fieldErrors } : {}) });
+    }
+    case 429: {
+      const retryAfter = Number(response.headers.get('Retry-After'));
+      const details: ApiErrorDetails =
+        response.headers.has('Retry-After') && Number.isFinite(retryAfter)
+          ? { retryAfterSeconds: retryAfter }
+          : {};
+      return new ApiError('rateLimited', details);
+    }
+    default:
+      return new ApiError('server', { status });
+  }
+}
+
+async function parseJson(response: Response): Promise<unknown> {
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function demoTenantsFrom(body: unknown): DemoTenant[] {
+  const items =
+    typeof body === 'object' && body !== null ? (body as { items?: unknown }).items : undefined;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item: unknown): DemoTenant[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { tenantId, name } = item as Record<string, unknown>;
+    return isTenantId(tenantId) && typeof name === 'string' ? [{ tenantId, name }] : [];
+  });
+}
+
+/**
+ * The one path every `/v1` request takes: base path, credentials, request guards, 401
+ * recovery, timeouts, and error mapping. Domain-free; areas call it through their adapters.
+ */
+// @spec API-TRANS-001, API-TRANS-002, API-TRANS-003
+// @spec API-AUTHZ-001, API-AUTHZ-002, API-AUTHZ-003, API-AUTHZ-004
+// @spec API-GUARD-001, API-GUARD-002, API-GUARD-003, API-GUARD-004, API-GUARD-005, API-GUARD-006
+// @spec API-DEMO-001, API-DEMO-002, API-DEMO-003, API-DEMO-004
+// @spec API-401-001, API-401-002, API-401-003, API-401-004
+// @spec API-ERR-001, API-ERR-002, API-ERR-003, API-ERR-004
+export function createApiClient<Paths extends object>(options: ApiClientOptions): ApiClient<Paths> {
+  const { credentials } = options;
+  const baseUrl = `${options.origin}/v1`;
+  const demoReadRoutes = options.demoReadRoutes ?? DEMO_READ_ROUTES;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const send = (request: Request): Promise<Response> => globalThis.fetch(request);
+
+  let demoList: Promise<readonly DemoTenant[]> | undefined;
+  let refreshing: Promise<string> | undefined;
+  let latestRefreshedToken: string | undefined;
+
+  interface InFlight {
+    readonly replay: Request;
+    readonly token: string | undefined;
+    readonly timer: ReturnType<typeof setTimeout>;
+  }
+  const inFlight = new Map<string, InFlight>();
+
+  function settle(id: string): InFlight | undefined {
+    const entry = inFlight.get(id);
+    inFlight.delete(id);
+    if (entry) clearTimeout(entry.timer);
+    return entry;
+  }
+
+  async function loadDemoTenants(): Promise<readonly DemoTenant[]> {
+    let response: Response;
+    try {
+      response = await send(
+        new Request(`${baseUrl}${DEMO_TENANTS_PATH}`, { signal: AbortSignal.timeout(timeoutMs) }),
+      );
+    } catch (error) {
+      throw transportError(error);
+    }
+    const body = await parseJson(response);
+    if (!response.ok) throw statusError(response, body);
+    return demoTenantsFrom(body);
+  }
+
+  function demoTenants(): Promise<readonly DemoTenant[]> {
+    demoList ??= loadDemoTenants().catch((error: unknown) => {
+      demoList = undefined;
+      throw error;
+    });
+    return demoList;
+  }
+
+  function invalidateDemoTenants(): void {
+    demoList = undefined;
+  }
+
+  /** One forced refresh shared by every request that hit 401 while it was running. */
+  function forceRefresh(): Promise<string> {
+    refreshing ??= credentials
+      .accessToken({ forceRefresh: true })
+      .then((token) => {
+        latestRefreshedToken = token;
+        return token;
+      })
+      .finally(() => {
+        refreshing = undefined;
+      });
+    return refreshing;
+  }
+
+  async function authorize(
+    method: string,
+    schemaPath: string,
+    tenantId: unknown,
+  ): Promise<string | undefined> {
+    if (tenantId !== undefined && !isTenantId(tenantId)) throw refused('tenant');
+    const isPublic =
+      (method === 'POST' && schemaPath === ACCESS_REQUESTS_PATH) ||
+      (method === 'GET' && schemaPath === DEMO_TENANTS_PATH);
+    if (isPublic) return undefined;
+
+    switch (credentials.mode()) {
+      case 'none':
+        throw refused('no-session');
+      case 'demo': {
+        const allowed =
+          method === 'GET' &&
+          demoReadRoutes.includes(schemaPath) &&
+          tenantId !== undefined &&
+          (await demoTenants()).some((tenant) => tenant.tenantId === tenantId);
+        if (!allowed) throw refused('demo');
+        return undefined;
+      }
+      case 'signedIn': {
+        const scope = credentials.tenantScope();
+        if (
+          scope.kind === 'listed' &&
+          tenantId !== undefined &&
+          !scope.tenants.includes(tenantId)
+        ) {
+          throw refused('tenant');
+        }
+        return credentials.accessToken();
+      }
+    }
+  }
+
+  const middleware: Middleware = {
+    async onRequest({ request, schemaPath, params, id }) {
+      const method = request.method.toUpperCase();
+      const token = await authorize(method, schemaPath, params.path?.tenantId);
+
+      const headers = new Headers(request.headers);
+      headers.delete('Authorization');
+      if (token !== undefined) headers.set('Authorization', `Bearer ${token}`);
+
+      const timeout = new AbortController();
+      const timer = setTimeout(() => {
+        timeout.abort(new DOMException('The request timed out.', 'TimeoutError'));
+      }, timeoutMs);
+      const prepared = new Request(request, {
+        headers,
+        signal: AbortSignal.any([request.signal, timeout.signal]),
+      });
+      inFlight.set(id, { replay: prepared.clone(), token, timer });
+      return prepared;
+    },
+
+    async onResponse({ response, id }) {
+      const entry = settle(id);
+      if (response.status !== 401 || entry === undefined) return undefined;
+
+      if (entry.token === undefined) {
+        if (credentials.mode() === 'demo') {
+          invalidateDemoTenants();
+          credentials.demoRejected();
+        }
+        return undefined;
+      }
+
+      let token: string;
+      try {
+        token =
+          latestRefreshedToken !== undefined && latestRefreshedToken !== entry.token
+            ? latestRefreshedToken
+            : await forceRefresh();
+      } catch {
+        credentials.sessionRejected();
+        return undefined;
+      }
+      const headers = new Headers(entry.replay.headers);
+      headers.set('Authorization', `Bearer ${token}`);
+      const retried = await send(new Request(entry.replay, { headers }));
+      if (retried.status === 401) credentials.sessionRejected();
+      return retried;
+    },
+
+    onError({ error, id }) {
+      settle(id);
+      return transportError(error);
+    },
+  };
+
+  const client = createClient<Paths>({ baseUrl, fetch: send });
+  client.use(middleware);
+
+  async function call<T>(request: Promise<ApiResult<T>>): Promise<T> {
+    let result: ApiResult<T>;
+    try {
+      result = await request;
+    } catch (error) {
+      throw transportError(error);
+    }
+    if (result.response.ok) return result.data as T;
+    throw statusError(result.response, result.error);
+  }
+
+  return { client, call, demoTenants, invalidateDemoTenants };
 }
