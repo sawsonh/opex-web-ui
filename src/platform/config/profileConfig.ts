@@ -1,5 +1,6 @@
+import type { Pool } from '../../shared/domain/session';
+
 export type Profile = 'LOCAL' | 'QA' | 'PROD';
-export type Pool = 'main' | 'admin';
 
 export interface LocalIdentity {
   readonly label: string;

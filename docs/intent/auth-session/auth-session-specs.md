@@ -8,7 +8,7 @@ Design: `auth-session-design.md`
 - [ ] **AUTH-STATE-002**: While the tab holds no tokens and the route is under `/demo`, the session shall be in the `demo` state.
 - [ ] **AUTH-STATE-003**: While the tab holds no tokens and the route is not under `/demo`, the session shall be in the `none` state.
 - [ ] **AUTH-STATE-004**: When a tab in the `signedIn` state navigates to a route under `/demo`, the application shall redirect it to the user's signed-in home.
-- [ ] **AUTH-STATE-005**: The auth module shall implement the API client's `SessionCredentials` port from the current session state.
+- [ ] **AUTH-STATE-005**: The auth module shall implement the API client's `SessionCredentials` port from the current session state, with an empty tenant scope for a main-pool user who has no role.
 
 ## Sign-in (Cognito pools)
 
@@ -55,6 +55,7 @@ Design: `auth-session-design.md`
 - [ ] **AUTH-CLAIMS-004**: The claims adapter shall set `userId` from the access token's `sub`, and `email` from the ID token for Cognito sessions or from the identity's label for LOCAL sessions.
 - [ ] **AUTH-CLAIMS-005**: The claims adapter shall decode token payloads without verifying signatures, and no module outside `platform/auth` shall read Cognito claim names.
 - [ ] **AUTH-CLAIMS-006**: While a main-pool session has no role or no tenants, the application shall show "Your account has no access yet" with a link to request access, and send no tenant-scoped requests.
+- [ ] **AUTH-CLAIMS-007**: If an access token's payload cannot be decoded or has no `sub`, then signing in with it shall fail, and a stored session holding it shall be discarded.
 
 ## Capabilities
 
@@ -62,6 +63,7 @@ Design: `auth-session-design.md`
 - [ ] **AUTH-CAP-002**: The `can` function shall grant `viewImprovement`, `editTenantConfiguration`, `requestInsightsRun` (requesting and rerunning insights runs), `giveAnomalyFeedback`, and `writeImprovementTickets` to an editor for their listed tenants and to the administrator for any tenant, and never to the demo state.
 - [ ] **AUTH-CAP-003**: The `can` function shall grant `readAccessRequests` and `manageTenants` only to the administrator.
 - [ ] **AUTH-CAP-004**: The `can` function shall grant `submitAccessRequest` in every session state.
+- [ ] **AUTH-CAP-005**: The `can` function shall deny every capability other than `readAccessRequests`, `manageTenants`, and `submitAccessRequest` when no tenant is given.
 
 ## Tabs
 
@@ -75,7 +77,7 @@ Design: `auth-session-design.md`
 ## Sign-out and session end
 
 - [ ] **AUTH-END-001**: When the user signs out and the unsaved-changes guard allows it, the auth module shall revoke the refresh token with Cognito, clear the tab's tokens even if revocation fails, delete all form drafts in the tab, post `signed-out` on the session channel, and go to the landing page.
-- [ ] **AUTH-END-002**: When a tab receives `signed-out` on the session channel, it shall clear its tokens, delete its form drafts, and go to the landing page, without prompting even if it has unsaved changes.
+- [ ] **AUTH-END-002**: When a tab receives `signed-out` on the session channel, it shall clear its tokens and delete its form drafts, and, if it was in the `signedIn` state, go to the landing page without prompting even if it has unsaved changes.
 - [ ] **AUTH-END-003**: When `sessionRejected()` is called or a token refresh fails in a Cognito session, the auth module shall clear the tab's tokens, keep form drafts, and navigate to the sign-in route of the session's pool with "Your session has ended. Sign in again." and the current route as return-to.
 - [ ] **AUTH-END-004**: When `demoRejected()` is called (a demo read returned 401), the application shall navigate to `/demo` with "That demo is no longer available", staying in the demo state.
 - [ ] **AUTH-END-005**: When the API answers `403`, the auth module shall keep the session.

@@ -235,7 +235,7 @@ sequenceDiagram
 - **Tokens** live in `sessionStorage`, scoped to the tab. A new tab adopts the session of an already signed-in tab over a same-origin `BroadcastChannel` handoff, and signs in normally when no tab answers.
 - **Signing out** revokes the refresh token, clears the tab's tokens, and tells other tabs to clear theirs.
 - **Only the access token** is sent to `/v1`. The ID token is never sent to the API. Tokens are never logged, never placed in a URL, and never sent anywhere except Cognito and `/v1`.
-- **`LOCAL`** uses a development-only adapter behind the same `AuthGateway` port: a sign-in page listing development identities (editor, administrator) whose tokens are minted with `dotnet user-jwts` against `opex-web-api`'s local issuers and kept in a git-ignored local environment file. The adapter is selected by profile at build time and is absent from `QA` and `PROD` bundles.
+- **`LOCAL`** uses a development-only adapter behind the `SessionGateway` port the Cognito adapter also implements: a sign-in page listing development identities (editor, administrator) whose tokens are minted with `dotnet user-jwts` against `opex-web-api`'s local issuers and kept in a git-ignored local environment file. The adapter is selected by profile at build time and is absent from `QA` and `PROD` bundles.
 
 ### Roles and tenants
 

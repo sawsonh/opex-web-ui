@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createApiClient, type ApiClient } from './createApiClient';
-import type { SessionCredentials, SessionMode, TenantScope } from './sessionCredentials';
+import type { SessionMode, TenantScope } from '../../shared/domain/session';
+import type { SessionCredentials } from './sessionCredentials';
 import type { paths } from './testing/fixturePaths';
 
 const ORIGIN = 'http://localhost';

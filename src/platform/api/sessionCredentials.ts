@@ -1,9 +1,4 @@
-import type { TenantId } from '../../shared/domain/tenantId';
-
-export type SessionMode = 'none' | 'demo' | 'signedIn';
-
-export type TenantScope =
-  { readonly kind: 'all' } | { readonly kind: 'listed'; readonly tenants: readonly TenantId[] };
+import type { SessionMode, TenantScope } from '../../shared/domain/session';
 
 /** Implemented by Auth & Session; tells the API client what kind of session the tab has. */
 export interface SessionCredentials {

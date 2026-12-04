@@ -26,14 +26,23 @@ A tab is in exactly one state:
 | `none` | No tokens, and the route is not under `/demo` | Entering `/demo`, or signing in |
 
 - `demo` and `none` are derived from the route, so they need no storage. `signedIn` takes precedence: a signed-in tab that navigates to a `/demo` route is redirected to its signed-in home rather than mixing a token-bearing session with demo reads.
-- The module implements the API Client's `SessionCredentials` port from this state.
+- The module implements the API Client's `SessionCredentials` port from this state. A main-pool user with no role gets an empty tenant scope, so the API client refuses every tenant-scoped request for them.
 
-## The `AuthGateway` Port
+## The Gateway Ports
+
+Every adapter implements `SessionGateway`, which keeps an existing session going. Only the Cognito adapter implements `AuthGateway`, which adds passwords and challenges.
 
 ```ts
 type Pool = 'main' | 'admin';
 
-interface AuthGateway {
+interface SessionGateway {
+  accessToken(opts?: { forceRefresh?: boolean }): Promise<string>;
+  signOut(): Promise<void>;
+  restore(): Promise<UserContext | null>;
+  readonly sessionEndedMessage: string;   // shown when the API rejects the session
+}
+
+interface AuthGateway extends SessionGateway {
   signIn(pool: Pool, email: string, password: string): Promise<SignInStep>;
   completeNewPassword(newPassword: string): Promise<SignInStep>;
   completeTotpSetup(code: string): Promise<SignInStep>;
@@ -41,13 +50,10 @@ interface AuthGateway {
   changePassword(oldPassword: string, newPassword: string): Promise<void>;
   requestPasswordReset(pool: Pool, email: string): Promise<void>;
   confirmPasswordReset(pool: Pool, email: string, code: string, newPassword: string): Promise<void>;
-  accessToken(opts?: { forceRefresh?: boolean }): Promise<string>;
-  signOut(): Promise<void>;
-  restore(): Promise<Session | null>;
 }
 
 type SignInStep =
-  | { step: 'done'; session: Session }
+  | { step: 'done'; user: UserContext }
   | { step: 'newPasswordRequired' }
   | { step: 'totpSetupRequired'; secret: string; otpauthUri: string }
   | { step: 'totpRequired' };
@@ -77,7 +83,7 @@ Failures reject with an `AuthError`:
 ### LOCAL adapter
 
 - Present only in bundles whose `ProfileConfig.auth.kind` is `local`; it is loaded through a dynamic import that the build eliminates for other profiles.
-- `signIn` is replaced by choosing one of the configured development identities on the LOCAL sign-in page; the identity's token becomes the session's access token. There is no password, challenge, refresh, change, or reset; those UI actions are hidden in LOCAL.
+- Implements `SessionGateway` plus `signInAs(label)`, called when the user chooses one of the configured development identities on the LOCAL sign-in page; the identity's token becomes the session's access token. There is no password, challenge, refresh, change, or reset; those UI actions are hidden in LOCAL.
 - An expired development token produces a `401` from the local API, which ends the session and returns to the LOCAL sign-in page with "This development token has expired; mint a new one with `dotnet user-jwts`."
 
 ## User Context
@@ -92,7 +98,7 @@ type UserContext = {
 };
 ```
 
-One claims adapter builds it. It decodes the JWT payloads without verifying them.
+One claims adapter builds it. It decodes the JWT payloads without verifying them. A token whose payload cannot be decoded, or has no `sub`, yields no user context: signing in with it fails, and a stored session holding it is discarded.
 
 | Session from | `role` | `tenants` |
 |---|---|---|
@@ -108,8 +114,13 @@ One claims adapter builds it. It decodes the JWT payloads without verifying them
 Areas decide what to render through one pure function in `platform/auth`, so the HLD's capability table is encoded once:
 
 ```ts
-can(user: UserContext | 'demo', capability: Capability, tenant: TenantId): boolean
+type DemoVisitor = { demoTenant: TenantId | null };   // null on /demo itself
+type Viewer = UserContext | DemoVisitor | null;        // null: the none state
+
+can(user: Viewer, capability: Capability, tenant?: TenantId): boolean
 ```
+
+`tenant` is omitted for the capabilities that concern no tenant: `readAccessRequests`, `manageTenants`, and `submitAccessRequest`. Every other capability is denied without one.
 
 | Capability | demo | editor | admin |
 |---|---|---|---|
@@ -134,11 +145,12 @@ signed-in tab      ── {type:'session-offer', nonce, pool, entries} ──▶
 new tab: first offer for its nonce within 300 ms wins → write entries to sessionStorage → restore()
 no offer within 300 ms → state follows the route (none or demo)
 
-any tab signs out ── {type:'signed-out'} ──▶ every tab clears tokens → landing page
+any tab signs out ── {type:'signed-out'} ──▶ every tab clears tokens and drafts; signed-in tabs → landing page
 ```
 
 - Only tabs in `signedIn` answer requests. A tab that receives an offer it did not request (wrong nonce) ignores it.
-- `entries` are the session's `sessionStorage` key-value pairs (tokens and pool marker). The channel is same-origin by definition; nothing leaves the browser.
+- A tab in `none` or `demo` stays on its page when another tab signs out, so a half-completed access request or an open demo is not interrupted.
+- `entries` are the session's `sessionStorage` key-value pairs (tokens and pool marker), all stored under keys beginning `opex:session:`. The channel is same-origin by definition; nothing leaves the browser.
 - The shell waits for handoff to settle before routing, showing a neutral loading state, so a new tab does not flash the landing page.
 - Signing in, in one tab, does not sign in tabs that are already open in `none` or `demo`.
 
