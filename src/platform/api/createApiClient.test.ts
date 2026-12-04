@@ -496,24 +496,44 @@ describe('rejected sessions', () => {
     expect(sent).toHaveLength(2);
     expect(creds.sessionRejected).toHaveBeenCalledOnce();
   });
+});
 
-  it('reports the session as rejected when the forced refresh fails', async () => {
+// @spec API-401-005
+describe('an access token that cannot be obtained', () => {
+  function failingCredentials(forcedOnly: boolean, sessionEnds: boolean) {
+    const creds = credentials('signedIn');
+    let mode: SessionMode = 'signedIn';
+    creds.accessToken.mockImplementation((options) => {
+      if (forcedOnly && options?.forceRefresh !== true) return Promise.resolve('stale-token');
+      if (sessionEnds) mode = 'none';
+      return Promise.reject(new Error('refresh failed'));
+    });
+    return { ...creds, mode: () => mode };
+  }
+
+  it.each([
+    ['network', 'the session survives', false],
+    ['unauthorized', 'the session has ended', true],
+  ])('rejects as %s when %s', async (kind, _state, sessionEnds) => {
+    const creds = failingCredentials(false, sessionEnds);
+    await expect(readOverview(client(creds), TENANT_A)).rejects.toMatchObject({ kind });
+    expect(sent).toEqual([]);
+    expect(creds.sessionRejected).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['network', 'the session survives', false],
+    ['unauthorized', 'the session has ended', true],
+  ])('rejects a 401 as %s when the refresh fails and %s', async (kind, _state, sessionEnds) => {
     server.use(
       http.get(`${API}/tenants/:tenantId/code-quality/overview`, () =>
         HttpResponse.json(null, { status: 401 }),
       ),
     );
-    const creds = credentials('signedIn');
-    creds.accessToken.mockImplementation((options) =>
-      options?.forceRefresh === true
-        ? Promise.reject(new Error('refresh failed'))
-        : Promise.resolve('stale-token'),
-    );
-    await expect(readOverview(client(creds), TENANT_A)).rejects.toMatchObject({
-      kind: 'unauthorized',
-    });
+    const creds = failingCredentials(true, sessionEnds);
+    await expect(readOverview(client(creds), TENANT_A)).rejects.toMatchObject({ kind });
     expect(sent).toHaveLength(1);
-    expect(creds.sessionRejected).toHaveBeenCalledOnce();
+    expect(creds.sessionRejected).not.toHaveBeenCalled();
   });
 });
 

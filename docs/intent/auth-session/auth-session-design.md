@@ -68,16 +68,22 @@ Failures reject with an `AuthError`:
 | `passwordPolicy` | New password rejected by the pool's policy | The pool's policy message |
 | `passwordResetRequired` | The administrator forced a reset | Directed to "Forgot password" |
 | `tooManyAttempts` | Cognito throttled the attempt | "Too many attempts." The submit button stays disabled with a 30-second countdown before the next try. |
-| `network` | Cognito unreachable | "Can't reach the sign-in service" with retry |
+| `challengeExpired` | A new-password or authenticator step took longer than Cognito allows, or its state was lost | "Sign-in took too long. Start again." with the sign-in form |
+| `network` | Cognito unreachable, or failing for a reason not listed here | "Can't reach the sign-in service" with retry |
+| `sessionEnded` | Cognito refused to refresh the session (expired, revoked, or a disabled or deleted user) | Session expiry, below |
+
+"Forgot password" behaves the same whether or not the email has an account that can be reset.
 
 ## Adapters
 
 ### Cognito adapter (QA, PROD)
 
-- Built on Amplify Auth (`aws-amplify/auth`) using SRP. Amplify holds one pool configuration at a time; the adapter configures it for the pool chosen by the route before `signIn`, and for the stored pool before `restore`. A tab has at most one session, so one active configuration suffices.
-- Amplify's token storage is set to a `sessionStorage`-backed key-value store. The adapter also stores which pool the session belongs to.
+- Built on Amplify Auth (`aws-amplify/auth`) using SRP. Each pool has its own Amplify context, created with `createAmplifyContext` and passed to every Amplify call; `Amplify.configure` is never called.
+- Each context's token provider stores tokens through a `sessionStorage`-backed key-value store. The adapter also stores which pool the session belongs to.
+- `restore()` reads the stored tokens without contacting Cognito, so reloading while offline keeps the session.
 - `MFA_SETUP` on the admin pool: the adapter associates a software token and returns the secret and an `otpauth://` URI (issuer "OpEx", account the email). The UI renders the QR code client-side and shows the secret as text; neither is sent anywhere but Cognito. The first code verifies the token and completes the challenge.
-- `accessToken()` returns Amplify's current access token, which Amplify refreshes when it has expired; `forceRefresh` forces a refresh-token exchange.
+- `accessToken()` returns Amplify's current access token, which Amplify refreshes when it has expired; `forceRefresh` forces a refresh-token exchange. Amplify contexts do not combine concurrent refreshes, so the adapter shares one between all callers.
+- Token writes that arrive after the session has been cleared, such as from a refresh that was in flight during sign-out, are discarded.
 - `signOut()` revokes the refresh token with Cognito, then clears local tokens even if revocation fails (offline).
 
 ### LOCAL adapter
@@ -156,8 +162,9 @@ any tab signs out ── {type:'signed-out'} ──▶ every tab clears tokens a
 
 ## Session Expiry and API Rejection
 
-- `sessionRejected()` (the API returned 401 after a forced refresh) and a failed refresh both end the session: tokens are cleared in this tab, and the user is sent to the sign-in route of the session's pool with "Your session has ended. Sign in again." and a return-to path.
+- `sessionRejected()` (the API returned 401 after a forced refresh) and a refresh that Cognito refuses (`sessionEnded`) both end the session: tokens are cleared in this tab, and the user is sent to the sign-in route of the session's pool with "Your session has ended. Sign in again." and a return-to path.
 - `demoRejected()` (the API answered a demo read with 401, meaning the tenant is no longer anonymously readable; the API Client has already cleared its cached demo-tenant list) sends the visitor to `/demo` with "That demo is no longer available". The visitor stays in the demo state; `/demo` offers "Sign in" for members.
+- A refresh that fails for any other reason, such as being offline, keeps the session; the request that needed the token fails as a network error and can be retried.
 - The return-to path is accepted only if it is a same-origin relative path beginning with `/` and not `//`; otherwise the user lands on their home.
 - Ending a session this way keeps form drafts so the user can resume after signing in again (see Forms). Signing out, in any tab, discards them along with the tokens.
 - A `403` never ends the session. The calling view shows that the action is not permitted for this account (see App Shell).
@@ -179,7 +186,8 @@ any tab signs out ── {type:'signed-out'} ──▶ every tab clears tokens a
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
-| Multi-pool with Amplify | Reconfigure Amplify for the route's pool before sign-in and for the stored pool before restore | Two Amplify instances; `amazon-cognito-identity-js` | Amplify is a singleton, and a tab only ever has one session, so one configuration at a time is sufficient; the other library is in maintenance mode. |
+| Multi-pool with Amplify | One Amplify context per pool | Reconfiguring the Amplify singleton per pool; `amazon-cognito-identity-js` | Every `Amplify.configure` call resets token storage to `localStorage`, which would break the tokens-in-`sessionStorage` rule; the other library is in maintenance mode. |
+| Refresh failure while offline | Keep the session | End the session on any failed refresh | A brief connection drop must not sign the user out or interrupt unsaved work. |
 | Demo/none state storage | Derived from the route | A stored mode flag | Nothing to clear or keep consistent; a shared demo link works in any fresh tab. |
 | Signed-in tab on a demo route | Redirect to signed-in home | Show demo alongside the session | One state per tab keeps the request guard and the demo containment metric simple to reason about. |
 | Handoff timeout | 300 ms, first offer wins | Longer wait; leader election | Same-machine channel replies are near-instant; a short wait keeps cold starts fast. |

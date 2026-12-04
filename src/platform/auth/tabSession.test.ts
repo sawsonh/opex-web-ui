@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStorage, storedEntries } from '../../test/memoryStorage';
+import { AuthError } from './authError';
 import type { SessionGateway } from './sessionGateway';
 import { createTabSession, type Navigation, type TabSession } from './tabSession';
 import type { UserContext } from './userContext';
@@ -430,6 +431,37 @@ describe('the API rejecting the session', () => {
     tab.session.credentials.sessionRejected();
     await flush();
     expect(other.session.credentials.mode()).toBe('signedIn');
+  });
+});
+
+// @spec AUTH-END-003
+describe('Cognito refusing to refresh the session', () => {
+  it('ends it once, however many requests needed the token', async () => {
+    const path = `/t/${TENANT}`;
+    const tab = await settledTab({ entries: { ...SIGNED_IN, ...DRAFT }, path });
+    vi.mocked(tab.gateway.accessToken).mockRejectedValue(new AuthError('sessionEnded'));
+    const { credentials } = tab.session;
+    await Promise.all([
+      expect(credentials.accessToken()).rejects.toMatchObject({ kind: 'sessionEnded' }),
+      expect(credentials.accessToken()).rejects.toMatchObject({ kind: 'sessionEnded' }),
+    ]);
+    expect(credentials.mode()).toBe('none');
+    expect(storedEntries(tab.storage)).toEqual(DRAFT);
+    expect(tab.navigate.mock.calls).toEqual([
+      [{ to: '/sign-in', notice: 'Your session has ended. Sign in again.', returnTo: path }],
+    ]);
+  });
+});
+
+// @spec AUTH-TOKEN-007
+describe('a refresh that fails while offline', () => {
+  it('keeps the session', async () => {
+    const tab = await settledTab({ entries: SIGNED_IN });
+    vi.mocked(tab.gateway.accessToken).mockRejectedValue(new AuthError('network'));
+    await expect(tab.session.credentials.accessToken()).rejects.toMatchObject({ kind: 'network' });
+    expect(tab.session.credentials.mode()).toBe('signedIn');
+    expect(storedEntries(tab.storage)).toEqual(SIGNED_IN);
+    expect(tab.navigate).not.toHaveBeenCalled();
   });
 });
 

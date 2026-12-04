@@ -26,19 +26,24 @@ Design: `auth-session-design.md`
 - [ ] **AUTH-SIGNIN-012**: When sign-in completes, the application shall navigate to the return-to path if it is a same-origin relative path beginning with `/` and not `//`, and otherwise to the user's home.
 - [ ] **AUTH-SIGNIN-013**: While the tab is in the `signedIn` state, the `/sign-in` and `/admin/sign-in` pages shall show "You're signed in as {email}" with "Go to OpEx" and "Sign out" in place of the sign-in form.
 - [ ] **AUTH-SIGNIN-014**: The sign-in pages shall link to the access-request form and offer no sign-up.
+- [ ] **AUTH-SIGNIN-015**: If a new-password or authenticator-code step fails because Cognito's challenge session has expired or been lost, then the sign-in page shall show "Sign-in took too long. Start again." with the sign-in form.
 
 ## Password self-service (Cognito pools)
 
 - [ ] **AUTH-PWD-001**: When a user on `/sign-in/forgot` or `/admin/sign-in/forgot` submits an email, the Cognito adapter shall request a password-reset code for that pool, and the page shall then accept the emailed code and a new password.
 - [ ] **AUTH-PWD-002**: While a user is signed in through a Cognito pool, `/account/password` shall let them change their password by entering the current and a new password.
 - [ ] **AUTH-PWD-003**: Password and one-time-code inputs shall allow paste and set `autocomplete` to `current-password`, `new-password`, or `one-time-code` as appropriate.
+- [ ] **AUTH-PWD-004**: When a password-reset code is requested for an email with no account, or with an account that cannot be reset, the Cognito adapter shall report the same outcome as for an account that can.
 
 ## Tokens and storage
 
 - [ ] **AUTH-TOKEN-001**: The Cognito adapter shall store tokens and the session's pool marker only in the tab's `sessionStorage`.
 - [ ] **AUTH-TOKEN-002**: When the API client asks for an access token, the Cognito adapter shall return a current access token, refreshing it with the refresh token when it has expired, and forcing a refresh when `forceRefresh` is requested.
 - [ ] **AUTH-TOKEN-003**: The auth module shall never log a token, place a token in a URL, or send a token anywhere other than Cognito, `/v1`, and same-origin tabs over the session channel.
-- [ ] **AUTH-TOKEN-004**: When the application starts with tokens in `sessionStorage`, the Cognito adapter shall configure Amplify for the stored pool and restore the session.
+- [ ] **AUTH-TOKEN-004**: When the application starts with tokens in `sessionStorage`, the Cognito adapter shall restore the session for the stored pool without contacting Cognito.
+- [ ] **AUTH-TOKEN-005**: When several callers ask for an access token while a refresh is needed, the Cognito adapter shall perform a single refresh shared by all of them.
+- [ ] **AUTH-TOKEN-006**: If a token refresh completes after the tab's session has been cleared, then the Cognito adapter shall store none of the refreshed tokens.
+- [ ] **AUTH-TOKEN-007**: If a token refresh fails for any reason other than Cognito refusing it, then the auth module shall keep the session and its tokens.
 
 ## LOCAL adapter
 
@@ -78,6 +83,6 @@ Design: `auth-session-design.md`
 
 - [ ] **AUTH-END-001**: When the user signs out and the unsaved-changes guard allows it, the auth module shall revoke the refresh token with Cognito, clear the tab's tokens even if revocation fails, delete all form drafts in the tab, post `signed-out` on the session channel, and go to the landing page.
 - [ ] **AUTH-END-002**: When a tab receives `signed-out` on the session channel, it shall clear its tokens and delete its form drafts, and, if it was in the `signedIn` state, go to the landing page without prompting even if it has unsaved changes.
-- [ ] **AUTH-END-003**: When `sessionRejected()` is called or a token refresh fails in a Cognito session, the auth module shall clear the tab's tokens, keep form drafts, and navigate to the sign-in route of the session's pool with "Your session has ended. Sign in again." and the current route as return-to.
+- [ ] **AUTH-END-003**: When `sessionRejected()` is called or Cognito refuses a token refresh, the auth module shall clear the tab's tokens, keep form drafts, and navigate to the sign-in route of the session's pool with "Your session has ended. Sign in again." and the current route as return-to.
 - [ ] **AUTH-END-004**: When `demoRejected()` is called (a demo read returned 401), the application shall navigate to `/demo` with "That demo is no longer available", staying in the demo state.
 - [ ] **AUTH-END-005**: When the API answers `403`, the auth module shall keep the session.

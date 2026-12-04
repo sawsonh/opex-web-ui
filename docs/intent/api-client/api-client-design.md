@@ -74,13 +74,14 @@ In every session mode, a request whose `{tenantId}` path parameter is not 24 low
 signedIn request ──▶ 401 ──▶ accessToken({forceRefresh:true}) ──▶ retry once
                                      │ fails                          │ 401 again
                                      ▼                                ▼
-                          sessionRejected()                 sessionRejected()
-                          reject: unauthorized              reject: unauthorized
+                          session over: unauthorized        sessionRejected()
+                          otherwise:    network             reject: unauthorized
 
 demo request ──▶ 401 ──▶ invalidateDemoTenants(); demoRejected(); reject: unauthorized
 ```
 
 - The retry replays a clone of the original request, taken before the first send, so request bodies survive.
+- Auth & Session ends the session itself when a refresh is refused, so a failed `accessToken()` needs no `sessionRejected()`. If the session mode is still `signedIn` afterwards, the failure was temporary (for example, the user is offline) and the request rejects as `network`. The same applies when the token for a first send cannot be obtained.
 - Concurrent requests that receive 401 share one forced refresh rather than each refreshing.
 - What `sessionRejected` and `demoRejected` do (end the session and route to sign-in; return the visitor to the demo picker) is Auth & Session's.
 
