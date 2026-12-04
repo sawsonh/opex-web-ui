@@ -4,11 +4,11 @@ Design: `auth-session-design.md`
 
 ## Session states
 
-- [ ] **AUTH-STATE-001**: While the tab's `sessionStorage` holds tokens for a known pool, the session shall be in the `signedIn` state, whatever the route.
-- [ ] **AUTH-STATE-002**: While the tab holds no tokens and the route is under `/demo`, the session shall be in the `demo` state.
-- [ ] **AUTH-STATE-003**: While the tab holds no tokens and the route is not under `/demo`, the session shall be in the `none` state.
+- [x] **AUTH-STATE-001**: While the tab's `sessionStorage` holds tokens for a known pool, the session shall be in the `signedIn` state, whatever the route.
+- [x] **AUTH-STATE-002**: While the tab holds no tokens and the route is under `/demo`, the session shall be in the `demo` state.
+- [x] **AUTH-STATE-003**: While the tab holds no tokens and the route is not under `/demo`, the session shall be in the `none` state.
 - [ ] **AUTH-STATE-004**: When a tab in the `signedIn` state navigates to a route under `/demo`, the application shall redirect it to the user's signed-in home.
-- [ ] **AUTH-STATE-005**: The auth module shall implement the API client's `SessionCredentials` port from the current session state, with an empty tenant scope for a main-pool user who has no role.
+- [x] **AUTH-STATE-005**: The auth module shall implement the API client's `SessionCredentials` port from the current session state, with an empty tenant scope for a main-pool user who has no role.
 
 ## Sign-in (Cognito pools)
 
@@ -49,30 +49,30 @@ Design: `auth-session-design.md`
 
 ## User context
 
-- [ ] **AUTH-CLAIMS-001**: When the session comes from the main user pool or a LOCAL identity whose pool is `main`, the claims adapter shall set the role to `opex-editor` if the access token's `cognito:groups` contains `opex-editor`, and to no role otherwise.
-- [ ] **AUTH-CLAIMS-002**: When the session comes from the main user pool or a LOCAL identity whose pool is `main`, the claims adapter shall set the tenants to every `tenant-{tenantId}` group in `cognito:groups` whose id is 24 lowercase hexadecimal characters, in group order without duplicates, ignoring other `tenant-` groups.
-- [ ] **AUTH-CLAIMS-003**: When the session comes from the admin user pool or a LOCAL identity whose pool is `admin`, the claims adapter shall set the role to `opex-admin` and the tenants to all tenants, whatever tenant groups the token holds.
-- [ ] **AUTH-CLAIMS-004**: The claims adapter shall set `userId` from the access token's `sub`, and `email` from the ID token for Cognito sessions or from the identity's label for LOCAL sessions.
-- [ ] **AUTH-CLAIMS-005**: The claims adapter shall decode token payloads without verifying signatures, and no module outside `platform/auth` shall read Cognito claim names.
+- [x] **AUTH-CLAIMS-001**: When the session comes from the main user pool or a LOCAL identity whose pool is `main`, the claims adapter shall set the role to `opex-editor` if the access token's `cognito:groups` contains `opex-editor`, and to no role otherwise.
+- [x] **AUTH-CLAIMS-002**: When the session comes from the main user pool or a LOCAL identity whose pool is `main`, the claims adapter shall set the tenants to every `tenant-{tenantId}` group in `cognito:groups` whose id is 24 lowercase hexadecimal characters, in group order without duplicates, ignoring other `tenant-` groups.
+- [x] **AUTH-CLAIMS-003**: When the session comes from the admin user pool or a LOCAL identity whose pool is `admin`, the claims adapter shall set the role to `opex-admin` and the tenants to all tenants, whatever tenant groups the token holds.
+- [x] **AUTH-CLAIMS-004**: The claims adapter shall set `userId` from the access token's `sub`, and `email` from the ID token for Cognito sessions or from the identity's label for LOCAL sessions.
+- [x] **AUTH-CLAIMS-005**: The claims adapter shall decode token payloads without verifying signatures, and no module outside `platform/auth` shall read Cognito claim names.
 - [ ] **AUTH-CLAIMS-006**: While a main-pool session has no role or no tenants, the application shall show "Your account has no access yet" with a link to request access, and send no tenant-scoped requests.
-- [ ] **AUTH-CLAIMS-007**: If an access token's payload cannot be decoded or has no `sub`, then signing in with it shall fail, and a stored session holding it shall be discarded.
+- [x] **AUTH-CLAIMS-007**: If an access token's payload cannot be decoded or has no `sub`, then signing in with it shall fail, and a stored session holding it shall be discarded.
 
 ## Capabilities
 
-- [ ] **AUTH-CAP-001**: The `can(user, capability, tenant)` function shall grant `viewReporting` and `viewInsights` to the demo state only for the tenant named in the current `/demo/{tenantId}` route, to an editor for their listed tenants, and to the administrator for any tenant.
-- [ ] **AUTH-CAP-002**: The `can` function shall grant `viewImprovement`, `editTenantConfiguration`, `requestInsightsRun` (requesting and rerunning insights runs), `giveAnomalyFeedback`, and `writeImprovementTickets` to an editor for their listed tenants and to the administrator for any tenant, and never to the demo state.
-- [ ] **AUTH-CAP-003**: The `can` function shall grant `readAccessRequests` and `manageTenants` only to the administrator.
-- [ ] **AUTH-CAP-004**: The `can` function shall grant `submitAccessRequest` in every session state.
-- [ ] **AUTH-CAP-005**: The `can` function shall deny every capability other than `readAccessRequests`, `manageTenants`, and `submitAccessRequest` when no tenant is given.
+- [x] **AUTH-CAP-001**: The `can(user, capability, tenant)` function shall grant `viewReporting` and `viewInsights` to the demo state only for the tenant named in the current `/demo/{tenantId}` route, to an editor for their listed tenants, and to the administrator for any tenant.
+- [x] **AUTH-CAP-002**: The `can` function shall grant `viewImprovement`, `editTenantConfiguration`, `requestInsightsRun` (requesting and rerunning insights runs), `giveAnomalyFeedback`, and `writeImprovementTickets` to an editor for their listed tenants and to the administrator for any tenant, and never to the demo state.
+- [x] **AUTH-CAP-003**: The `can` function shall grant `readAccessRequests` and `manageTenants` only to the administrator.
+- [x] **AUTH-CAP-004**: The `can` function shall grant `submitAccessRequest` in every session state.
+- [x] **AUTH-CAP-005**: The `can` function shall deny every capability other than `readAccessRequests`, `manageTenants`, and `submitAccessRequest` when no tenant is given.
 
 ## Tabs
 
-- [ ] **AUTH-TAB-001**: When a tab starts with no tokens, it shall post a `session-request` with a fresh nonce on the `opex-session` `BroadcastChannel` and wait up to 300 ms for a `session-offer` carrying that nonce.
-- [ ] **AUTH-TAB-002**: While a tab is in the `signedIn` state, it shall answer a `session-request` with a `session-offer` carrying the request's nonce, the session's pool, and its `sessionStorage` session entries.
-- [ ] **AUTH-TAB-003**: When a waiting tab receives the first `session-offer` carrying its nonce, it shall write the offered entries to its `sessionStorage` and restore the session; it shall ignore offers carrying any other nonce.
-- [ ] **AUTH-TAB-004**: If no matching `session-offer` arrives within 300 ms, then the tab's session state shall follow its route (`none` or `demo`).
+- [x] **AUTH-TAB-001**: When a tab starts with no tokens, it shall post a `session-request` with a fresh nonce on the `opex-session` `BroadcastChannel` and wait up to 300 ms for a `session-offer` carrying that nonce.
+- [x] **AUTH-TAB-002**: While a tab is in the `signedIn` state, it shall answer a `session-request` with a `session-offer` carrying the request's nonce, the session's pool, and its `sessionStorage` session entries.
+- [x] **AUTH-TAB-003**: When a waiting tab receives the first `session-offer` carrying its nonce, it shall write the offered entries to its `sessionStorage` and restore the session; it shall ignore offers carrying any other nonce.
+- [x] **AUTH-TAB-004**: If no matching `session-offer` arrives within 300 ms, then the tab's session state shall follow its route (`none` or `demo`).
 - [ ] **AUTH-TAB-005**: While the tab handoff is pending, the application shall show a neutral loading state and not render the landing page.
-- [ ] **AUTH-TAB-006**: When a user signs in, the application shall not change the state of other tabs.
+- [x] **AUTH-TAB-006**: When a user signs in, the application shall not change the state of other tabs.
 
 ## Sign-out and session end
 

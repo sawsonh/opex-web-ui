@@ -22,6 +22,33 @@ export interface DemoVisitor {
 export type Viewer = UserContext | DemoVisitor | null;
 
 /** Decides what to show. The API enforces. */
-export function can(_user: Viewer, _capability: Capability, _tenant?: TenantId): boolean {
-  throw new Error('not implemented');
+// @spec AUTH-CAP-001, AUTH-CAP-002, AUTH-CAP-003, AUTH-CAP-004, AUTH-CAP-005
+export function can(user: Viewer, capability: Capability, tenant?: TenantId): boolean {
+  switch (capability) {
+    case 'submitAccessRequest':
+      return true;
+    case 'readAccessRequests':
+    case 'manageTenants':
+      return user !== null && 'role' in user && user.role === 'opex-admin';
+    case 'viewReporting':
+    case 'viewInsights':
+      if (user !== null && 'demoTenant' in user) {
+        return tenant !== undefined && user.demoTenant === tenant;
+      }
+      return actsOn(user, tenant);
+    case 'viewImprovement':
+    case 'editTenantConfiguration':
+    case 'requestInsightsRun':
+    case 'giveAnomalyFeedback':
+    case 'writeImprovementTickets':
+      return actsOn(user, tenant);
+  }
+}
+
+/** Whether a signed-in user with a role has this tenant. */
+function actsOn(user: Viewer, tenant: TenantId | undefined): boolean {
+  if (tenant === undefined || user === null || 'demoTenant' in user || user.role === null) {
+    return false;
+  }
+  return user.tenants.kind === 'all' || user.tenants.tenants.includes(tenant);
 }
