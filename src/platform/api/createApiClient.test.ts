@@ -433,6 +433,35 @@ describe('signed-in 401 recovery', () => {
   });
 });
 
+// @spec API-401-001
+describe('401 recovery after the signed-in user changes', () => {
+  it('never resends a request with a token refreshed for the previous user', async () => {
+    const accepted = new Set(['first-user-fresh', 'second-user-fresh']);
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, ({ request }) =>
+        accepted.has(request.headers.get('authorization')?.replace('Bearer ', '') ?? '')
+          ? HttpResponse.json({ value: 1 })
+          : HttpResponse.json(null, { status: 401 }),
+      ),
+    );
+    let user = 'first-user';
+    const creds = credentials('signedIn');
+    creds.accessToken.mockImplementation((options) =>
+      Promise.resolve(`${user}-${options?.forceRefresh === true ? 'fresh' : 'stale'}`),
+    );
+    const api = client(creds);
+    await readOverview(api, TENANT_A);
+
+    user = 'second-user';
+    sent.length = 0;
+    await readOverview(api, TENANT_A);
+    expect(authorizationHeaders()).toEqual([
+      'Bearer second-user-stale',
+      'Bearer second-user-fresh',
+    ]);
+  });
+});
+
 // @spec API-401-002
 describe('concurrent 401s', () => {
   it('shares one forced refresh', async () => {

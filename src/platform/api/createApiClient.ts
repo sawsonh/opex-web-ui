@@ -132,8 +132,7 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
   const send = (request: Request): Promise<Response> => globalThis.fetch(request);
 
   let demoList: Promise<readonly DemoTenant[]> | undefined;
-  let refreshing: Promise<string> | undefined;
-  let latestRefreshedToken: string | undefined;
+  let lastRefresh: { readonly replaced: string; readonly token: Promise<string> } | undefined;
 
   interface InFlight {
     readonly replay: Request;
@@ -175,18 +174,18 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
     demoList = undefined;
   }
 
-  /** One forced refresh shared by every request that hit 401 while it was running. */
-  function forceRefresh(): Promise<string> {
-    refreshing ??= credentials
-      .accessToken({ forceRefresh: true })
-      .then((token) => {
-        latestRefreshedToken = token;
-        return token;
-      })
-      .finally(() => {
-        refreshing = undefined;
-      });
-    return refreshing;
+  /**
+   * One forced refresh per rejected token, shared by every request that was sent with it.
+   * Keyed by that token so a refresh never serves a later session in the same page.
+   */
+  function replacementFor(rejected: string): Promise<string> {
+    if (lastRefresh?.replaced === rejected) return lastRefresh.token;
+    const token = credentials.accessToken({ forceRefresh: true });
+    lastRefresh = { replaced: rejected, token };
+    token.catch(() => {
+      if (lastRefresh?.token === token) lastRefresh = undefined;
+    });
+    return token;
   }
 
   async function authorize(
@@ -261,10 +260,7 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
 
       let token: string;
       try {
-        token =
-          latestRefreshedToken !== undefined && latestRefreshedToken !== entry.token
-            ? latestRefreshedToken
-            : await forceRefresh();
+        token = await replacementFor(entry.token);
       } catch {
         credentials.sessionRejected();
         return undefined;
