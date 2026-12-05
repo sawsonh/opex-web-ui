@@ -1,5 +1,5 @@
 import type { Pool } from '../../shared/domain/session';
-import { SESSION_KEY_PREFIX, type SessionGateway } from './sessionGateway';
+import { POOL_KEY, SESSION_KEY_PREFIX, type SessionGateway } from './sessionGateway';
 import { userContextFrom, type UserContext } from './userContext';
 
 export interface DevelopmentIdentity {
@@ -13,7 +13,6 @@ export interface LocalGateway extends SessionGateway {
 }
 
 const LABEL_KEY = `${SESSION_KEY_PREFIX}label`;
-const POOL_KEY = `${SESSION_KEY_PREFIX}pool`;
 const TOKEN_KEY = `${SESSION_KEY_PREFIX}token`;
 
 /** Sign-in for the LOCAL profile: a development token stands in for Cognito. */

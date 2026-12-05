@@ -33,17 +33,17 @@ Design: `auth-session-design.md`
 - [ ] **AUTH-PWD-001**: When a user on `/sign-in/forgot` or `/admin/sign-in/forgot` submits an email, the Cognito adapter shall request a password-reset code for that pool, and the page shall then accept the emailed code and a new password.
 - [ ] **AUTH-PWD-002**: While a user is signed in through a Cognito pool, `/account/password` shall let them change their password by entering the current and a new password.
 - [ ] **AUTH-PWD-003**: Password and one-time-code inputs shall allow paste and set `autocomplete` to `current-password`, `new-password`, or `one-time-code` as appropriate.
-- [ ] **AUTH-PWD-004**: When a password-reset code is requested for an email with no account, or with an account that cannot be reset, the Cognito adapter shall report the same outcome as for an account that can.
+- [x] **AUTH-PWD-004**: When a password-reset code is requested for an email with no account, or with an account that cannot be reset, the Cognito adapter shall report the same outcome as for an account that can.
 
 ## Tokens and storage
 
-- [ ] **AUTH-TOKEN-001**: The Cognito adapter shall store tokens and the session's pool marker only in the tab's `sessionStorage`.
-- [ ] **AUTH-TOKEN-002**: When the API client asks for an access token, the Cognito adapter shall return a current access token, refreshing it with the refresh token when it has expired, and forcing a refresh when `forceRefresh` is requested.
-- [ ] **AUTH-TOKEN-003**: The auth module shall never log a token, place a token in a URL, or send a token anywhere other than Cognito, `/v1`, and same-origin tabs over the session channel.
-- [ ] **AUTH-TOKEN-004**: When the application starts with tokens in `sessionStorage`, the Cognito adapter shall restore the session for the stored pool without contacting Cognito.
-- [ ] **AUTH-TOKEN-005**: When several callers ask for an access token while a refresh is needed, the Cognito adapter shall perform a single refresh shared by all of them.
-- [ ] **AUTH-TOKEN-006**: If a token refresh completes after the tab's session has been cleared, then the Cognito adapter shall store none of the refreshed tokens.
-- [ ] **AUTH-TOKEN-007**: If a token refresh fails for any reason other than Cognito refusing it, then the auth module shall keep the session and its tokens.
+- [x] **AUTH-TOKEN-001**: The Cognito adapter shall store tokens and the session's pool marker only in the tab's `sessionStorage`.
+- [x] **AUTH-TOKEN-002**: When the API client asks for an access token, the Cognito adapter shall return a current access token, refreshing it with the refresh token when it has expired, and forcing a refresh when `forceRefresh` is requested.
+- [x] **AUTH-TOKEN-003**: The auth module shall never log a token, place a token in a URL, or send a token anywhere other than Cognito, `/v1`, and same-origin tabs over the session channel.
+- [x] **AUTH-TOKEN-004**: When the application starts with tokens in `sessionStorage`, the Cognito adapter shall restore the session for the stored pool without contacting Cognito.
+- [x] **AUTH-TOKEN-005**: When several callers ask for an access token while a refresh is needed, the Cognito adapter shall perform a single refresh shared by all of them.
+- [x] **AUTH-TOKEN-006**: If a token refresh completes after the tab's session has been cleared, then the Cognito adapter shall store none of the refreshed tokens.
+- [x] **AUTH-TOKEN-007**: If a token refresh fails for any reason other than Cognito refusing it, then the auth module shall keep the session and its tokens.
 
 ## LOCAL adapter
 

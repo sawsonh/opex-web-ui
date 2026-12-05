@@ -42,7 +42,7 @@ Design: `api-client-design.md`
 - [x] **API-401-002**: When several `signedIn` requests receive `401` concurrently, the API client shall perform a single forced refresh shared by all of them.
 - [x] **API-401-003**: If the resent `signedIn` request receives `401` again, then the API client shall call `SessionCredentials.sessionRejected()` and reject the request as `unauthorized`.
 - [x] **API-401-004**: When a `demo` request receives `401`, the API client shall call `invalidateDemoTenants()`, call `SessionCredentials.demoRejected()`, and reject the request as `unauthorized` without retrying.
-- [ ] **API-401-005**: If `SessionCredentials` fails to provide an access token, whether for a first send or a forced refresh, then the API client shall reject the request as `unauthorized` when the session mode is no longer `signedIn` and as `network` otherwise, without sending it or calling `sessionRejected()`.
+- [x] **API-401-005**: If `SessionCredentials` fails to provide an access token, whether for a first send or a forced refresh, then the API client shall reject the request as `unauthorized` when the session mode is no longer `signedIn` and as `network` otherwise, without sending it or calling `sessionRejected()`.
 
 ## Error mapping
 

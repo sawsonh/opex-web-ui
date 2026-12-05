@@ -12,3 +12,19 @@ export interface SessionGateway {
 
 /** Every session entry in `sessionStorage` has a key beginning with this. */
 export const SESSION_KEY_PREFIX = 'opex:session:';
+
+/** Which pool the stored session belongs to. */
+export const POOL_KEY = `${SESSION_KEY_PREFIX}pool`;
+
+export function sessionEntries(storage: Storage): Record<string, string> {
+  const entries: Record<string, string> = {};
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key?.startsWith(SESSION_KEY_PREFIX)) entries[key] = storage.getItem(key) ?? '';
+  }
+  return entries;
+}
+
+export function clearSessionEntries(storage: Storage): void {
+  for (const key of Object.keys(sessionEntries(storage))) storage.removeItem(key);
+}

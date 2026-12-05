@@ -122,7 +122,7 @@ function demoTenantsFrom(body: unknown): DemoTenant[] {
 // @spec API-AUTHZ-001, API-AUTHZ-002, API-AUTHZ-003, API-AUTHZ-004
 // @spec API-GUARD-001, API-GUARD-002, API-GUARD-003, API-GUARD-004, API-GUARD-005, API-GUARD-006
 // @spec API-DEMO-001, API-DEMO-002, API-DEMO-003, API-DEMO-004
-// @spec API-401-001, API-401-002, API-401-003, API-401-004
+// @spec API-401-001, API-401-002, API-401-003, API-401-004, API-401-005
 // @spec API-ERR-001, API-ERR-002, API-ERR-003, API-ERR-004
 export function createApiClient<Paths extends object>(options: ApiClientOptions): ApiClient<Paths> {
   const { credentials } = options;
@@ -174,13 +174,24 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
     demoList = undefined;
   }
 
+  /** Auth ends the session itself when a refresh is refused; any other failure is temporary. */
+  async function accessToken(tokenOptions?: { forceRefresh: true }): Promise<string> {
+    try {
+      return await credentials.accessToken(tokenOptions);
+    } catch {
+      throw credentials.mode() === 'signedIn'
+        ? new ApiError('network', { timedOut: false })
+        : new ApiError('unauthorized');
+    }
+  }
+
   /**
    * One forced refresh per rejected token, shared by every request that was sent with it.
    * Keyed by that token so a refresh never serves a later session in the same page.
    */
   function replacementFor(rejected: string): Promise<string> {
     if (lastRefresh?.replaced === rejected) return lastRefresh.token;
-    const token = credentials.accessToken({ forceRefresh: true });
+    const token = accessToken({ forceRefresh: true });
     lastRefresh = { replaced: rejected, token };
     token.catch(() => {
       if (lastRefresh?.token === token) lastRefresh = undefined;
@@ -220,7 +231,7 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
         ) {
           throw refused('tenant');
         }
-        return credentials.accessToken();
+        return accessToken();
       }
     }
   }
@@ -258,13 +269,7 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
         return undefined;
       }
 
-      let token: string;
-      try {
-        token = await replacementFor(entry.token);
-      } catch {
-        credentials.sessionRejected();
-        return undefined;
-      }
+      const token = await replacementFor(entry.token);
       const headers = new Headers(entry.replay.headers);
       headers.set('Authorization', `Bearer ${token}`);
       const retried = await send(new Request(entry.replay, { headers }));

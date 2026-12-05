@@ -483,6 +483,26 @@ describe('concurrent token requests', () => {
     expect(first).toBe(second);
     expect(operations()).toEqual(['GetTokensFromRefreshToken']);
   });
+
+  it('share one failure', async () => {
+    const gateway = await signedInGateway();
+    letTokensExpire();
+    replies.GetTokensFromRefreshToken = () => cognitoError('InternalErrorException');
+    await Promise.all(
+      [1, 2, 3].map(() => expect(gateway.accessToken()).rejects.toMatchObject({ kind: 'network' })),
+    );
+    expect(operations()).toEqual(['GetTokensFromRefreshToken']);
+  });
+
+  it('refresh on request even when an ordinary request is already reading the token', async () => {
+    const gateway = await signedInGateway();
+    replies.GetTokensFromRefreshToken = () => ({ AuthenticationResult: tokens('second') });
+    const [ordinary, forced] = await Promise.all([
+      serialOf(gateway.accessToken()),
+      serialOf(gateway.accessToken({ forceRefresh: true })),
+    ]);
+    expect([ordinary, forced]).toEqual(['first', 'second']);
+  });
 });
 
 // @spec AUTH-TOKEN-006

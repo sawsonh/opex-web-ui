@@ -1,7 +1,8 @@
 import type { Pool, SessionMode, TenantScope } from '../../shared/domain/session';
 import { isTenantId } from '../../shared/domain/tenantId';
+import { AuthError } from './authError';
 import type { DemoVisitor, Viewer } from './capabilities';
-import { SESSION_KEY_PREFIX, type SessionGateway } from './sessionGateway';
+import { clearSessionEntries, sessionEntries, type SessionGateway } from './sessionGateway';
 import type { UserContext } from './userContext';
 
 export interface Navigation {
@@ -52,15 +53,6 @@ type SessionMessage =
     }
   | { readonly type: 'signed-out' };
 
-function sessionEntries(storage: Storage): Record<string, string> {
-  const entries: Record<string, string> = {};
-  for (let index = 0; index < storage.length; index += 1) {
-    const key = storage.key(index);
-    if (key?.startsWith(SESSION_KEY_PREFIX)) entries[key] = storage.getItem(key) ?? '';
-  }
-  return entries;
-}
-
 /** The viewer of a tab with no session, which its route alone decides. */
 function visitorAt(path: string): DemoVisitor | null {
   const [, area, tenant] = path.replace(/[?#].*$/, '').split('/');
@@ -71,7 +63,7 @@ function visitorAt(path: string): DemoVisitor | null {
 /** The tab's one session: its state, its handoff to and from other tabs, and how it ends. */
 // @spec AUTH-STATE-001, AUTH-STATE-002, AUTH-STATE-003, AUTH-STATE-005
 // @spec AUTH-TAB-001, AUTH-TAB-002, AUTH-TAB-003, AUTH-TAB-004, AUTH-TAB-006
-// @spec AUTH-END-001, AUTH-END-002, AUTH-END-003, AUTH-END-004, AUTH-CLAIMS-007
+// @spec AUTH-END-001, AUTH-END-002, AUTH-END-003, AUTH-END-004, AUTH-CLAIMS-007, AUTH-TOKEN-007
 export function createTabSession(options: TabSessionOptions): TabSession {
   const { gateway, storage, currentPath, navigate, clearDrafts } = options;
   const channel = new BroadcastChannel(CHANNEL);
@@ -86,7 +78,7 @@ export function createTabSession(options: TabSessionOptions): TabSession {
 
   function clearSession(): void {
     user = null;
-    for (const key of Object.keys(sessionEntries(storage))) storage.removeItem(key);
+    clearSessionEntries(storage);
   }
 
   async function restore(): Promise<void> {
@@ -143,6 +135,15 @@ export function createTabSession(options: TabSessionOptions): TabSession {
     onMessage(event.data);
   });
 
+  /** Sends the user to sign in again, keeping their drafts. */
+  function endSession(): void {
+    // Every request in flight reports the same end; only the first one acts.
+    if (user === null) return;
+    const to = user.pool === 'admin' ? '/admin/sign-in' : '/sign-in';
+    clearSession();
+    navigate({ to, notice: gateway.sessionEndedMessage, returnTo: currentPath() });
+  }
+
   function viewer(): Viewer {
     return user ?? visitorAt(currentPath());
   }
@@ -176,17 +177,18 @@ export function createTabSession(options: TabSessionOptions): TabSession {
         if (user !== null) return 'signedIn';
         return viewer() === null ? 'none' : 'demo';
       },
-      accessToken: (tokenOptions) => gateway.accessToken(tokenOptions),
+      async accessToken(tokenOptions) {
+        try {
+          return await gateway.accessToken(tokenOptions);
+        } catch (error) {
+          if (error instanceof AuthError && error.kind === 'sessionEnded') endSession();
+          throw error;
+        }
+      },
       tenantScope() {
         return user === null || user.role === null ? { kind: 'listed', tenants: [] } : user.tenants;
       },
-      sessionRejected() {
-        // Every request in flight reports the rejection; only the first one ends the session.
-        if (user === null) return;
-        const to = user.pool === 'admin' ? '/admin/sign-in' : '/sign-in';
-        clearSession();
-        navigate({ to, notice: gateway.sessionEndedMessage, returnTo: currentPath() });
-      },
+      sessionRejected: endSession,
       demoRejected() {
         navigate({ to: '/demo', notice: 'That demo is no longer available' });
       },
