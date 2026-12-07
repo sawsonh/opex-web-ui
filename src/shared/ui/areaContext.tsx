@@ -8,6 +8,8 @@ export interface AreaContext {
   readonly tenantId: TenantId | null;
   /** The resolved date range; `null` for an area that does not use it. */
   readonly range: DateRange | null;
+  /** The signed-in user's email; `null` in the `none` and `demo` states. */
+  readonly signedInEmail: string | null;
 }
 
 export const AreaContextProvider = createContext<AreaContext | null>(null);

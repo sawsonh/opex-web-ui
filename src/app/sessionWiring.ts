@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createApiClient, type ApiClient } from '../platform/api/createApiClient';
 import type { SessionGateway } from '../platform/auth/sessionGateway';
 import { createTabSession } from '../platform/auth/tabSession';
-import { clearAllDrafts } from '../shared/forms';
+import { clearAllDrafts } from '../shared/forms/drafts';
 import { routerTarget, type RouterTarget } from './routerNavigation';
 
 export interface SessionWiringOptions {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { UserContext } from '../../platform/auth/userContext';
-import { DiscardChangesDialog } from '../../shared/forms';
+import { DiscardChangesDialog } from '../../shared/forms/dialogs';
 import { useShell } from '../shellContext';
 
 /** The signed-in user's menu. Sign-out asks first while any form has unsaved changes. */

@@ -592,21 +592,68 @@ describe('error mapping', () => {
 
 // @spec API-ERR-002
 describe('validation details', () => {
-  it('includes per-field messages from the response body', async () => {
+  function rejectWith(body: Record<string, unknown>) {
     server.use(
       http.put(`${API}/tenants/:tenantId/settings/github`, () =>
-        HttpResponse.json(
-          { detail: 'Invalid items', errors: { 'items[0]': ['Repository not found'] } },
-          { status: 422 },
-        ),
+        HttpResponse.json(body as never, {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
       ),
     );
+    return saveGithub(client(credentials('signedIn')), TENANT_A, ['acme/missing']);
+  }
+
+  it('maps each error to its pointer or parameter, in order', async () => {
     await expect(
-      saveGithub(client(credentials('signedIn')), TENANT_A, ['acme/missing']),
+      rejectWith({
+        type: 'urn:opex:problem:validation',
+        title: 'The request is invalid.',
+        status: 400,
+        detail: 'Invalid items',
+        errors: [
+          { pointer: '/items/0', code: 'NOT_ALLOWED', detail: 'Repository not found.' },
+          { pointer: '/items/0', code: 'TOO_LONG', detail: 'Too long.' },
+          { parameter: 'tenantId', code: 'INVALID_FORMAT', detail: 'Not a tenant id.' },
+          { pointer: '/items/1', parameter: 'ignored', code: 'REQUIRED', detail: 'Required.' },
+        ],
+      }),
     ).rejects.toMatchObject({
       kind: 'validation',
-      details: { detail: 'Invalid items', fieldErrors: { 'items[0]': ['Repository not found'] } },
+      details: {
+        detail: 'Invalid items',
+        fieldErrors: {
+          '/items/0': ['Repository not found.', 'Too long.'],
+          tenantId: ['Not a tenant id.'],
+          '/items/1': ['Required.'],
+        },
+      },
     });
+  });
+
+  it('leaves out entries with no detail or no place, and odd shapes', async () => {
+    const error: unknown = await rejectWith({
+      status: 400,
+      errors: [
+        { pointer: '/a', code: 'REQUIRED' },
+        { code: 'REQUIRED', detail: 'Nowhere.' },
+        'not an object',
+        { pointer: 7, detail: 'Bad pointer.' },
+        { pointer: '/b', code: 'REQUIRED', detail: 'Kept.' },
+      ],
+    }).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      kind: 'validation',
+      details: { fieldErrors: { '/b': ['Kept.'] } },
+    });
+  });
+
+  it('carries no field errors when the body has no errors array', async () => {
+    const error: unknown = await rejectWith({ status: 400, errors: { name: ['x'] } }).catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).toMatchObject({ kind: 'validation' });
+    expect((error as { details: object }).details).not.toHaveProperty('fieldErrors');
   });
 });
 

@@ -1,7 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
 import { saveFailureOf } from '../../platform/api/saveFailure';
-import { DiscardChangesDialog, FormsProvider, type FormsEnvironment } from '../../shared/forms';
+import { DiscardChangesDialog } from '../../shared/forms/dialogs';
+import { FormsProvider, type FormsEnvironment } from '../../shared/forms/formsEnvironment';
 import { useShell } from '../shellContext';
 
 /**

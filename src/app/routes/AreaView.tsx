@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import type { DateRange } from '../../shared/domain/dateRange';
 import type { TenantId } from '../../shared/domain/tenantId';
 import { AreaContextProvider } from '../../shared/ui/areaContext';
+import { signedInUser, useViewer } from '../session';
 import type { LazyComponent } from '../areaDescriptor';
 import { forgetLazyComponent, isChunkLoadError, lazyComponent } from '../lazyComponents';
 import { Loading } from '../pages/StatusPages';
@@ -68,9 +69,10 @@ export interface AreaViewProps {
 }
 
 /** An area or page: loaded lazily, inside a failure boundary, given its tenant and range. */
-// @spec SHELL-COMP-003, SHELL-FAIL-001, SHELL-FAIL-002
+// @spec SHELL-COMP-003, SHELL-COMP-004, SHELL-FAIL-001, SHELL-FAIL-002
 export function AreaView({ load, tenantId, range }: AreaViewProps) {
   const { reload } = useShell();
+  const signedInEmail = signedInUser(useViewer())?.email ?? null;
   const location = useLocation();
   const [attempt, setAttempt] = useState(0);
   const Area = lazyComponent(load);
@@ -84,7 +86,7 @@ export function AreaView({ load, tenantId, range }: AreaViewProps) {
       }}
     >
       <Suspense fallback={<Loading />}>
-        <AreaContextProvider value={{ tenantId, range }}>
+        <AreaContextProvider value={{ tenantId, range, signedInEmail }}>
           {/* lazyComponent returns the same component for a loader on every render, so the
               area keeps its state; only a retry replaces it. */}
           {/* eslint-disable-next-line react-hooks/static-components */}

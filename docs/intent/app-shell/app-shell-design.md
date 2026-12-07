@@ -42,7 +42,9 @@ type AreaDescriptor = {
 
 The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module and one entry there; no other module changes. Global areas (`/admin/access-requests`, `/admin/tenants`) need no active tenant. Pages that are not areas — the sign-in pages, change password, and the access-request form — are registered beside the areas in the same file, each with its path and lazy loader, so the shell routes to them without importing their modules.
 
-The shell reads tenants through a `TenantDirectory` port: `allTenants()` (the administrator's tenant list) and `tenant(tenantId)` (one tenant's details), each yielding `{ tenantId, name, type }`. Its adapter follows the API contract. The administrator's tenant list is held in the query cache under one key, which Tenant Administration invalidates after creating a tenant.
+The shell reads tenants through a `TenantDirectory` port: `allTenants()` (the administrator's tenant list) and `tenant(tenantId)` (one tenant's details), each yielding `{ tenantId, name, type }`. Its adapter calls `GET /v1/tenants` and `GET /v1/tenants/{tenantId}`, which serve a tenant as `{ id, name, type, created }`. `GET /v1/tenants` is paged; the adapter asks for 100 tenants a page and follows `nextCursor` until it is `null`, so the administrator's list holds every tenant in the API's order (by name, then id). The administrator's tenant list is held in the query cache under one key, which Tenant Administration invalidates after creating a tenant.
+
+Every area and page renders inside an area context, read with `useAreaContext()` from `shared/ui`: the active tenant (or `null`), the resolved date range (or `null` when the area does not use one), and the signed-in user's email (or `null` in `none` and `demo`), so areas need not import the shell or Auth & Session.
 
 The shell provides Forms' environment (`FormsProvider`: save-failure mapping, draft owner, draft storage, and the unsaved-changes registry) around every route, owns the router's one unsaved-changes blocker, and lets navigation requested by Auth & Session through it (see Forms).
 

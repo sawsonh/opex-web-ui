@@ -21,12 +21,17 @@ Principles:
 - A snapshot of the `opex-web-api` OAS is committed at `openapi/opex-web-api.json`. A script (`npm run api:update`) replaces it from the API's published spec; updating the snapshot is a reviewed change like any other.
 - `openapi-typescript` generates `src/platform/api/generated/schema.d.ts` from the snapshot. Generation runs before type-check in the Build stage and in local `typecheck`/`dev` scripts; the generated file is git-ignored so it cannot drift from the snapshot.
 - `openapi-fetch` provides the typed client over the generated `paths`. Only `platform/api` and module `infrastructure` layers import the generated types (lint-enforced).
+- Until the snapshot exists, a module's `infrastructure` declares the `paths` fragment it calls in its own `apiPaths.ts`, transcribed from the `opex-web-api` LLD that owns the endpoints and marked as standing in for the generated types. Each such file is deleted when generation lands, and the type-check then shows any drift.
 
 ## Transport
 
 - One `openapi-fetch` client instance, created by the composition root with the `/v1` base path on the page's own origin. No absolute URL exists in any profile.
 - Every request carries an `AbortSignal` combining the caller's signal (from TanStack Query) with a 30-second timeout.
 - Responses are JSON. A non-JSON error body is treated as having no detail.
+
+## Reaching the Client
+
+The composition root creates the one client and provides it to React through `ApiClientProvider` in `platform/api`. Areas' `infrastructure` adapters get it with `useApiClient<Paths>()`, typed by the `paths` they call; it throws outside the provider. Nothing else creates a client.
 
 ## Credentials by Request
 
@@ -94,11 +99,13 @@ demo request ──▶ 401 ──▶ invalidateDemoTenants(); demoRejected(); re
 | 403 | `forbidden` | API detail message if present |
 | 404 | `notFound` | — |
 | 409 | `conflict` | API detail |
-| 400, 422 | `validation` | API detail and per-field messages when the body provides them |
+| 400, 422 | `validation` | API detail and per-field messages when the body provides them (below) |
 | 429 | `rateLimited` | `retryAfterSeconds` when the header is present |
 | 5xx | `server` | status |
 | Fetch rejected, timeout | `network` | `timedOut: boolean` |
 | Caller aborted | `aborted` | — |
+
+Error bodies are RFC 9457 Problem Details. A validation problem lists its failures in `errors`, each with a `pointer` (a JSON Pointer into the request body, such as `/name`) or a `parameter` (a route or query parameter name), a `code`, and a `detail` sentence. The client turns them into `fieldErrors`, keyed by the pointer, or by the parameter name when there is no pointer, each key holding the `detail` sentences in order. An entry without a string `detail`, or with neither a pointer nor a parameter, is left out of `fieldErrors`. Forms' `fieldPathForApiError` receives these keys.
 
 Area-specific meanings of an error (for example, insights reporting the paused state through a refused run) are mapped by that area's `infrastructure` adapter from the `ApiError` and its detail; the API Client stays domain-free.
 
@@ -118,15 +125,16 @@ The API Client exports the TanStack Query defaults derived from its error classi
 | Demo guard shape | Explicit allowlist of path templates plus `GET` and demo-tenant-list checks | Any `GET` under a demo tenant | An allowlist cannot silently admit a future sensitive read (e.g. improvement tickets) just because it is a `GET`. |
 | Tenant containment | Local guard on the tenant path segment for `listed` scope | Rely on the API's 403 | The HLD's tenant-containment metric requires the UI never to send such a request; the API's 403 remains the real enforcement. |
 | 401 recovery | One forced refresh, one replay, shared across concurrent requests | No retry; retry per request | Covers clock skew and early revocation without a refresh storm; a second 401 means the session is genuinely gone. |
+| How areas get the client | A React provider in `platform/api`, filled by the composition root | Areas creating their own clients; a module-level singleton | One client keeps one set of guards and one shared 401 refresh; a provider lets tests give each render its own client. |
+| Contract before the snapshot exists | Per-module `apiPaths.ts` transcribed from the API's LLDs | Waiting for the OAS; hand-written types in the domain | The API's designs fix the shapes now; keeping them in `infrastructure` and deleting them on generation confines the risk to the adapters. |
 | Timeout | 30 seconds per request | Browser default (none) | A hung request otherwise leaves a panel loading forever; 30 s comfortably exceeds normal API latency. |
 
 ## Open Questions & Future Decisions
 
 ### Deferred
 1. Where the API publishes its OAS for `api:update` (URL or artifact), to be fixed with `opex-web-api`.
-2. The API's error body shape (e.g. RFC 9457 problem details) and how field-level validation messages are expressed; the `validation` mapping follows it.
-3. The final set of demo-readable reporting and insights routes, for `DEMO_READ_ROUTES`, from `opex-web-api`'s OAS.
-4. Whether the API accepts a client-generated request id header for correlating UI errors with API logs.
+2. The final set of demo-readable reporting and insights routes, for `DEMO_READ_ROUTES`, from `opex-web-api`'s OAS.
+3. Whether the API accepts a client-generated request id header for correlating UI errors with API logs.
 
 ## References
 

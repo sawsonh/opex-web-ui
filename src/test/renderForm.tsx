@@ -105,7 +105,9 @@ export function renderForm(scenario: FormScenario = {}) {
         unsavedChanges,
       }}
     >
-      <AreaContextProvider value={{ tenantId: scenario.tenantId ?? null, range: null }}>
+      <AreaContextProvider
+        value={{ tenantId: scenario.tenantId ?? null, range: null, signedInEmail: null }}
+      >
         <TeamSettingsForm options={{ ...scenario.options, submit }} />
       </AreaContextProvider>
     </FormsProvider>,

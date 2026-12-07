@@ -8,7 +8,8 @@ import type { AreaDescriptor, PageDescriptor } from '../app/areaDescriptor';
 import type { LoadedGateway } from '../app/loadGateway';
 import { routerTarget } from '../app/routerNavigation';
 import { shellRoutes, type ShellDependencies, type TenantDirectory } from '../app/shell';
-import type { DemoTenant } from '../platform/api/createApiClient';
+import { ApiClientProvider } from '../platform/api/apiClientContext';
+import { createApiClient, type DemoTenant } from '../platform/api/createApiClient';
 import type { AuthGateway } from '../platform/auth/cognitoGateway';
 import type { LocalGateway } from '../platform/auth/localGateway';
 import { createTabSession } from '../platform/auth/tabSession';
@@ -20,6 +21,11 @@ import { createUnsavedChanges } from '../shared/forms';
 import type { TenantId } from '../shared/domain/tenantId';
 import { useAreaContext } from '../shared/ui/areaContext';
 import { memoryStorage } from './memoryStorage';
+
+export { ACCESS_REQUESTS_AREA, REQUEST_ACCESS_PAGE } from '../app/areas';
+
+/** The origin the harness's API client sends to: requests go to `${TEST_ORIGIN}/v1/…`. */
+export const TEST_ORIGIN = 'http://localhost';
 
 export const TENANT_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -333,9 +339,12 @@ export function renderShell(scenario: ShellScenario) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  const api = createApiClient<object>({ origin: TEST_ORIGIN, credentials: session.credentials });
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ApiClientProvider value={api}>
+        <RouterProvider router={router} />
+      </ApiClientProvider>
     </QueryClientProvider>,
   );
 

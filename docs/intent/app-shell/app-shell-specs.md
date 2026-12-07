@@ -7,6 +7,7 @@ Design: `app-shell-design.md`
 - [x] **SHELL-COMP-001**: When the application starts, the composition root shall, in order, parse the profile configuration, create the sign-in adapter and wait for session restore and tab handoff to settle, create the API client and query client, register the area descriptors, and render the router.
 - [x] **SHELL-COMP-002**: The App Shell shall build navigation and area routes only from the area descriptors listed in `src/app/areas.ts`, and shall import no area module's internals.
 - [x] **SHELL-COMP-003**: The App Shell shall load each area's component lazily, on first navigation to that area.
+- [x] **SHELL-COMP-004**: The App Shell shall render every area and page inside an area context giving its active tenant or `null`, its resolved date range or `null`, and the signed-in user's email or `null`.
 
 ## Routes
 
@@ -42,6 +43,7 @@ Design: `app-shell-design.md`
 - [x] **SHELL-TENANT-009**: When the user switches tenant, in the `signedIn` or `demo` state, the App Shell shall keep the current area and date range.
 - [x] **SHELL-TENANT-010**: When a signed-in user arrives at home, the App Shell shall choose as active tenant the tenant last used in this browser if the user may still see it, and otherwise the first of the user's tenant choices.
 - [x] **SHELL-TENANT-011**: If reading or writing the last-used tenant in `localStorage` fails, then the App Shell shall fall back to the first tenant choice without error.
+- [x] **SHELL-TENANT-012**: The tenant directory adapter shall read the administrator's tenant list from `GET /v1/tenants`, 100 tenants a page, following `nextCursor` until it is `null`, and one tenant's details from `GET /v1/tenants/{tenantId}`, mapping each tenant's `id`, `name`, and `type` to a tenant summary.
 
 ## Date range
 

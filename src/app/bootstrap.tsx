@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
+import { ApiClientProvider } from '../platform/api/apiClientContext';
 import { mutationDefaults, queryRetryDelay, shouldRetryQuery } from '../platform/api/queryDefaults';
 import {
   parseProfileConfig,
@@ -10,14 +11,15 @@ import {
   type ProfileEnv,
 } from '../platform/config/profileConfig';
 import { localCalendarDate } from '../shared/domain/dateRange';
-import { createUnsavedChanges } from '../shared/forms';
+import { createUnsavedChanges } from '../shared/forms/unsavedChanges';
 import { lastUsedTenant } from './activeTenant';
 import { AREAS, PAGES } from './areas';
 import { loadGateway } from './loadGateway';
 import { Misconfigured } from './pages/Misconfigured';
 import { wireSession } from './sessionWiring';
 import { shellRoutes } from './shell';
-import { tenantDirectoryPendingContract } from './tenantDirectory';
+import { apiTenantDirectory } from './tenantDirectory';
+import type { TenantPaths } from './tenantApiPaths';
 
 export interface Started {
   /** Unmounts the app and closes the session channel. */
@@ -40,7 +42,7 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
 
   const unsavedChanges = createUnsavedChanges();
   const routerRef: { current?: ReturnType<typeof createBrowserRouter> } = {};
-  const { session, api } = wireSession({
+  const { session, api } = wireSession<TenantPaths>({
     gateway: signIn.gateway,
     storage,
     queryClient,
@@ -64,7 +66,7 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
       areas: AREAS,
       pages: PAGES,
       demoTenants: () => api.demoTenants(),
-      tenants: tenantDirectoryPendingContract,
+      tenants: apiTenantDirectory(api),
       lastUsedTenant: lastUsedTenant(() => window.localStorage),
       today: () => localCalendarDate(new Date()),
       unsavedChanges,
@@ -77,7 +79,9 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
   routerRef.current = router;
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ApiClientProvider value={api}>
+        <RouterProvider router={router} />
+      </ApiClientProvider>
     </QueryClientProvider>,
   );
   return session;

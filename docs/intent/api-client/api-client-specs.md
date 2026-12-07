@@ -47,7 +47,7 @@ Design: `api-client-design.md`
 ## Error mapping
 
 - [x] **API-ERR-001**: The API client shall map responses to `ApiError` kinds as follows: `403` to `forbidden`, `404` to `notFound`, `409` to `conflict`, `400` and `422` to `validation`, `429` to `rateLimited`, `5xx` to `server`, and a rejected fetch to `network`.
-- [x] **API-ERR-002**: When a `validation` response body provides per-field messages, the API client shall include them in the `ApiError`.
+- [x] **API-ERR-002**: When a `validation` response body is a Problem Details body with an `errors` array, the API client shall include in the `ApiError` a `fieldErrors` map from each entry's `pointer`, or its `parameter` when it has no pointer, to that entry's `detail` sentences in order, leaving out entries with no string `detail` or with neither key.
 - [x] **API-ERR-003**: When a `429` response carries a `Retry-After` header, the API client shall include its value in seconds as `retryAfterSeconds`.
 - [x] **API-ERR-004**: If an error response body is not JSON, then the API client shall map the error with no detail rather than failing.
 
@@ -56,3 +56,7 @@ Design: `api-client-design.md`
 - [x] **API-QUERY-001**: The API client's query defaults shall retry a failed query at most 2 times, with backoff, only when the error kind is `network`, `server`, or `rateLimited`.
 - [x] **API-QUERY-002**: When a query fails as `rateLimited` with `retryAfterSeconds`, the API client's query defaults shall wait at least that long before retrying.
 - [x] **API-QUERY-003**: The API client's mutation defaults shall not retry mutations automatically.
+
+## Reaching the client
+
+- [x] **API-PROVIDE-001**: The API client module shall provide `ApiClientProvider` and `useApiClient()`, which returns the client the composition root provides and throws when used outside the provider.

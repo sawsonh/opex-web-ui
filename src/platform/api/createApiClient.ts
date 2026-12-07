@@ -52,15 +52,26 @@ function transportError(error: unknown): ApiError {
   return new ApiError('network', { timedOut: false });
 }
 
-function stringRecord(value: unknown): Readonly<Record<string, readonly string[]>> | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const entries = Object.entries(value).flatMap(([field, messages]): [string, string[]][] => {
-    const list = (Array.isArray(messages) ? messages : [messages]).filter(
-      (message): message is string => typeof message === 'string',
-    );
-    return list.length > 0 ? [[field, list]] : [];
-  });
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+/**
+ * The field errors of an RFC 9457 validation problem: each `errors` entry's `detail`, keyed by
+ * its `pointer`, or its `parameter` when it has no pointer. Entries without both are left out.
+ */
+// @spec API-ERR-002
+function problemFieldErrors(
+  value: unknown,
+): Readonly<Record<string, readonly string[]>> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const fieldErrors: Record<string, string[]> = {};
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const { pointer, parameter, detail } = entry as Record<string, unknown>;
+    let key: string | undefined;
+    if (typeof pointer === 'string') key = pointer;
+    else if (typeof parameter === 'string') key = parameter;
+    if (key === undefined || typeof detail !== 'string') continue;
+    (fieldErrors[key] ??= []).push(detail);
+  }
+  return Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined;
 }
 
 /** Maps an HTTP error response and its parsed body (if JSON) to an `ApiError`. */
@@ -79,7 +90,7 @@ function statusError(response: Response, body: unknown): ApiError {
       return new ApiError('conflict', detail);
     case 400:
     case 422: {
-      const fieldErrors = stringRecord(record.errors);
+      const fieldErrors = problemFieldErrors(record.errors);
       return new ApiError('validation', { ...detail, ...(fieldErrors ? { fieldErrors } : {}) });
     }
     case 429: {

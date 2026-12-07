@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { moduleImports } from '../test/moduleImports';
@@ -39,5 +39,32 @@ describe('the area registry', () => {
         expect(areaImports, file).toEqual([]);
       }
     }
+  });
+});
+
+// @spec ACCESS-LIST-001, ACCESS-FORM-001
+describe('the access-requests entries', () => {
+  it('describe the administrator’s list and the public form', () => {
+    const area = AREAS.find((candidate) => candidate.id === 'access-requests');
+    expect(area).toMatchObject({
+      group: 'administration',
+      label: 'Access requests',
+      scope: 'global',
+      path: '/admin/access-requests',
+      capability: 'readAccessRequests',
+      availableInDemo: false,
+      usesDateRange: false,
+    });
+    expect(PAGES.find((page) => page.path === '/request-access')).toMatchObject({
+      title: 'Request access',
+      requires: 'any',
+    });
+  });
+
+  it('load lazily, each from its own module, with nothing imported up front', () => {
+    const imports = moduleImports('src/access-requests/index.ts');
+    expect(imports.sort()).toEqual(['./ui/AccessRequestsList', './ui/RequestAccessPage']);
+    const source = readFileSync('src/access-requests/index.ts', 'utf8');
+    expect(source).not.toMatch(/^import /m);
   });
 });
