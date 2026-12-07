@@ -12,27 +12,32 @@ Design: `auth-session-design.md`
 
 ## Sign-in (Cognito pools)
 
-- [ ] **AUTH-SIGNIN-001**: When the user submits email and password on `/sign-in`, the Cognito adapter shall sign in to the main user pool using SRP.
-- [ ] **AUTH-SIGNIN-002**: When the user submits email and password on `/admin/sign-in`, the Cognito adapter shall sign in to the admin user pool using SRP.
-- [ ] **AUTH-SIGNIN-003**: When Cognito returns `NEW_PASSWORD_REQUIRED` during sign-in to either pool, the sign-in page shall ask for a new password and complete the challenge with it.
-- [ ] **AUTH-SIGNIN-004**: When the admin user pool returns `MFA_SETUP` during sign-in, the sign-in page shall show a QR code rendered in the browser from an `otpauth://` URI (issuer "OpEx", account the user's email) together with the secret as text, and complete setup with the first code the user enters.
-- [ ] **AUTH-SIGNIN-005**: When the admin user pool returns `SOFTWARE_TOKEN_MFA` during sign-in, the sign-in page shall ask for an authenticator code and complete the challenge with it.
-- [ ] **AUTH-SIGNIN-006**: The sign-in flow shall send the TOTP secret only to Cognito and to no other service.
-- [ ] **AUTH-SIGNIN-007**: If sign-in to either pool fails because the user is unknown, the password is wrong, or the user is disabled, then the sign-in page shall show the same message, "Email or password is incorrect", in every case.
-- [ ] **AUTH-SIGNIN-008**: If Cognito throttles a sign-in, challenge, or password-reset attempt, then the page shall show "Too many attempts" and keep its submit button disabled with a 30-second countdown.
-- [ ] **AUTH-SIGNIN-009**: If a TOTP or reset code is wrong or expired, then the page shall show "That code is not valid. Try again." and keep the user on the same step.
-- [ ] **AUTH-SIGNIN-010**: If Cognito rejects a new password under the pool's password policy, then the page shall show the pool's policy message.
-- [ ] **AUTH-SIGNIN-011**: If Cognito reports that the administrator has required a password reset, then the sign-in page shall direct the user to "Forgot password".
-- [ ] **AUTH-SIGNIN-012**: When sign-in completes, the application shall navigate to the return-to path if it is a same-origin relative path beginning with `/` and not `//`, and otherwise to the user's home.
-- [ ] **AUTH-SIGNIN-013**: While the tab is in the `signedIn` state, the `/sign-in` and `/admin/sign-in` pages shall show "You're signed in as {email}" with "Go to OpEx" and "Sign out" in place of the sign-in form.
-- [ ] **AUTH-SIGNIN-014**: The sign-in pages shall link to the access-request form and offer no sign-up.
-- [ ] **AUTH-SIGNIN-015**: If a new-password or authenticator-code step fails because Cognito's challenge session has expired or been lost, then the sign-in page shall show "Sign-in took too long. Start again." with the sign-in form.
+- [x] **AUTH-SIGNIN-001**: When the user submits email and password on `/sign-in`, the Cognito adapter shall sign in to the main user pool using SRP.
+- [x] **AUTH-SIGNIN-002**: When the user submits email and password on `/admin/sign-in`, the Cognito adapter shall sign in to the admin user pool using SRP.
+- [x] **AUTH-SIGNIN-003**: When Cognito returns `NEW_PASSWORD_REQUIRED` during sign-in to either pool, the sign-in page shall ask for a new password and complete the challenge with it.
+- [x] **AUTH-SIGNIN-004**: When the admin user pool returns `MFA_SETUP` during sign-in, the sign-in page shall show a QR code rendered in the browser from an `otpauth://` URI (issuer "OpEx", account the user's email) together with the secret as text, and complete setup with the first code the user enters.
+- [x] **AUTH-SIGNIN-005**: When the admin user pool returns `SOFTWARE_TOKEN_MFA` during sign-in, the sign-in page shall ask for an authenticator code and complete the challenge with it.
+- [x] **AUTH-SIGNIN-006**: The sign-in flow shall send the TOTP secret only to Cognito and to no other service.
+- [x] **AUTH-SIGNIN-007**: If sign-in to either pool fails because the user is unknown, the password is wrong, or the user is disabled, then the sign-in page shall show the same message, "Email or password is incorrect", in every case.
+- [x] **AUTH-SIGNIN-008**: If Cognito throttles a sign-in, challenge, or password-reset attempt, then the page shall show "Too many attempts" and keep its submit button disabled with a 30-second countdown.
+- [x] **AUTH-SIGNIN-009**: If a TOTP or reset code is wrong or expired, then the page shall show "That code is not valid. Try again." and keep the user on the same step.
+- [x] **AUTH-SIGNIN-010**: If Cognito rejects a new password under the pool's password policy, then the page shall show the pool's policy message.
+- [x] **AUTH-SIGNIN-011**: If Cognito reports that the administrator has required a password reset, then the sign-in page shall direct the user to "Forgot password".
+- [x] **AUTH-SIGNIN-012**: When sign-in completes, the application shall replace the sign-in page in history with the `returnTo` path if it contains no backslash or control character, begins with `/` but not `//`, and resolves to the page's own origin, and otherwise with the user's home.
+- [x] **AUTH-SIGNIN-013**: While the tab is in the `signedIn` state, the `/sign-in` and `/admin/sign-in` pages shall show "You're signed in as {email}" with "Go to OpEx" and "Sign out" in place of the sign-in form.
+- [x] **AUTH-SIGNIN-014**: The sign-in pages shall link to the access-request form and offer no sign-up.
+- [x] **AUTH-SIGNIN-015**: If a new-password or authenticator-code step fails because Cognito's challenge session has expired or been lost, then the sign-in page shall show "Sign-in took too long. Start again." with the sign-in form.
+- [x] **AUTH-SIGNIN-016**: If Cognito cannot be reached during sign-in, a challenge, or a password request, then the page shall show "Can't reach the sign-in service. Try again." and keep the values entered.
+- [x] **AUTH-SIGNIN-017**: While a sign-in, challenge, or password request is in flight, the page shall keep its submit button disabled.
+- [x] **AUTH-SIGNIN-018**: The sign-in pages shall trim the email before sending it to Cognito.
 
 ## Password self-service (Cognito pools)
 
-- [ ] **AUTH-PWD-001**: When a user on `/sign-in/forgot` or `/admin/sign-in/forgot` submits an email, the Cognito adapter shall request a password-reset code for that pool, and the page shall then accept the emailed code and a new password.
-- [ ] **AUTH-PWD-002**: While a user is signed in through a Cognito pool, `/account/password` shall let them change their password by entering the current and a new password.
-- [ ] **AUTH-PWD-003**: Password and one-time-code inputs shall allow paste and set `autocomplete` to `current-password`, `new-password`, or `one-time-code` as appropriate.
+- [x] **AUTH-PWD-001**: When a user on `/sign-in/forgot` or `/admin/sign-in/forgot` submits an email, the Cognito adapter shall request a password-reset code for that pool, and the page shall then accept the emailed code and a new password.
+- [x] **AUTH-PWD-002**: While a user is signed in through a Cognito pool, `/account/password` shall let them change their password by entering the current and a new password.
+- [x] **AUTH-PWD-003**: Password and one-time-code inputs shall allow paste and set `autocomplete` to `current-password`, `new-password`, or `one-time-code` as appropriate.
+- [x] **AUTH-PWD-005**: When a password reset is confirmed, the forgot-password page shall show "Your password has been reset." with a link to the sign-in page of the same pool.
+- [x] **AUTH-PWD-006**: When a password change succeeds, `/account/password` shall show "Your password has been changed."; if the current password is wrong, it shall show "Your current password is incorrect".
 - [x] **AUTH-PWD-004**: When a password-reset code is requested for an email with no account, or with an account that cannot be reset, the Cognito adapter shall report the same outcome as for an account that can.
 
 ## Tokens and storage
@@ -47,10 +52,10 @@ Design: `auth-session-design.md`
 
 ## LOCAL adapter
 
-- [ ] **AUTH-LOCAL-001**: Where `ProfileConfig.auth.kind` is `local`, the sign-in pages shall list the configured development identities by label, and choosing one shall start a session with that identity's token as the access token and its configured pool.
-- [ ] **AUTH-LOCAL-002**: Where `ProfileConfig.auth.kind` is `local`, the application shall hide password change, password reset, and the forgot-password links.
-- [ ] **AUTH-LOCAL-003**: Where `ProfileConfig.auth.kind` is `local`, if the local API rejects the session, then the application shall return to the LOCAL sign-in page with "This development token has expired; mint a new one with `dotnet user-jwts`."
-- [ ] **AUTH-LOCAL-004**: The LOCAL adapter shall be loaded through a dynamic import that is eliminated from bundles whose `ProfileConfig.auth.kind` is `cognito`.
+- [x] **AUTH-LOCAL-001**: Where `ProfileConfig.auth.kind` is `local`, the sign-in pages shall list every configured development identity as a "Sign in as {label}" button in place of the email and password form, and choosing one shall start a session with that identity's token as the access token and its configured pool.
+- [x] **AUTH-LOCAL-002**: Where `ProfileConfig.auth.kind` is `local`, the application shall hide the forgot-password links and "Change password", and `/sign-in/forgot`, `/admin/sign-in/forgot`, and `/account/password` shall show the not-found page.
+- [x] **AUTH-LOCAL-003**: Where `ProfileConfig.auth.kind` is `local`, if the local API rejects the session, then the application shall return to the LOCAL sign-in page with "This development token has expired; mint a new one with `dotnet user-jwts`."
+- [x] **AUTH-LOCAL-004**: The LOCAL adapter shall be loaded through a dynamic import guarded by a build-time constant that the Vite configuration sets off when the parsed `auth.kind` is `cognito`, so the import is eliminated from those bundles.
 
 ## User context
 
@@ -82,7 +87,7 @@ Design: `auth-session-design.md`
 ## Sign-out and session end
 
 - [ ] **AUTH-END-001**: When the user signs out and the unsaved-changes guard allows it, the auth module shall revoke the refresh token with Cognito, clear the tab's tokens even if revocation fails, delete all form drafts in the tab, post `signed-out` on the session channel, and go to the landing page.
-- [ ] **AUTH-END-002**: When a tab receives `signed-out` on the session channel, it shall clear its tokens and delete its form drafts, and, if it was in the `signedIn` state, go to the landing page without prompting even if it has unsaved changes.
-- [ ] **AUTH-END-003**: When `sessionRejected()` is called or Cognito refuses a token refresh, the auth module shall clear the tab's tokens, keep form drafts, and navigate to the sign-in route of the session's pool with "Your session has ended. Sign in again." and the current route as return-to.
-- [ ] **AUTH-END-004**: When `demoRejected()` is called (a demo read returned 401), the application shall navigate to `/demo` with "That demo is no longer available", staying in the demo state.
-- [ ] **AUTH-END-005**: When the API answers `403`, the auth module shall keep the session.
+- [x] **AUTH-END-002**: When a tab receives `signed-out` on the session channel, it shall clear its tokens and delete its form drafts, and, if it was in the `signedIn` state, go to the landing page without prompting even if it has unsaved changes.
+- [x] **AUTH-END-003**: When `sessionRejected()` is called or Cognito refuses a token refresh, the auth module shall clear the tab's tokens, keep form drafts, and navigate to the sign-in route of the session's pool with "Your session has ended. Sign in again." and the current route as return-to.
+- [x] **AUTH-END-004**: When `demoRejected()` is called (a demo read returned 401), the application shall navigate to `/demo` with "That demo is no longer available", staying in the demo state.
+- [x] **AUTH-END-005**: When the API answers `403`, the auth module shall keep the session.

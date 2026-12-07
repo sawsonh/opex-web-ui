@@ -3,9 +3,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
-import { createApiClient } from '../platform/api/createApiClient';
 import { mutationDefaults, queryRetryDelay, shouldRetryQuery } from '../platform/api/queryDefaults';
-import { createTabSession } from '../platform/auth/tabSession';
 import {
   parseProfileConfig,
   type ProfileConfig,
@@ -16,7 +14,7 @@ import { lastUsedTenant } from './activeTenant';
 import { AREAS, PAGES } from './areas';
 import { loadGateway } from './loadGateway';
 import { Misconfigured } from './pages/Misconfigured';
-import { routerTarget } from './routerNavigation';
+import { wireSession } from './sessionWiring';
 import { shellRoutes } from './shell';
 import { tenantDirectoryPendingContract } from './tenantDirectory';
 
@@ -25,20 +23,13 @@ export interface Started {
   stop(): void;
 }
 
-const DRAFT_KEY_PREFIX = 'opex:draft:';
-
-function clearDrafts(storage: Storage): void {
-  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
-  for (const key of keys) if (key?.startsWith(DRAFT_KEY_PREFIX)) storage.removeItem(key);
-}
-
 function StartupLoading() {
   return <p role="status">Loading OpEx…</p>;
 }
 
 async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
   const storage = window.sessionStorage;
-  const { gateway } = await loadGateway(config.auth, storage);
+  const signIn = await loadGateway(config.auth, storage);
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: shouldRetryQuery, retryDelay: queryRetryDelay },
@@ -47,28 +38,14 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
   });
 
   const routerRef: { current?: ReturnType<typeof createBrowserRouter> } = {};
-  const session = createTabSession({
-    gateway,
+  const { session, api } = wireSession({
+    gateway: signIn.gateway,
     storage,
-    currentPath: () => `${window.location.pathname}${window.location.search}`,
-    navigate: (navigation) => {
-      // The session changed or ended: what it loaded is not the next session's to see.
-      queryClient.clear();
-      const { to, state } = routerTarget(navigation);
-      void routerRef.current?.navigate(to, { state });
-    },
-    clearDrafts: () => {
-      clearDrafts(storage);
-    },
-  });
-  const api = createApiClient({
+    queryClient,
     origin: window.location.origin,
-    credentials: {
-      ...session.credentials,
-      demoRejected: () => {
-        api.invalidateDemoTenants();
-        session.credentials.demoRejected();
-      },
+    currentPath: () => `${window.location.pathname}${window.location.search}`,
+    navigate: ({ to, state }) => {
+      void routerRef.current?.navigate(to, { state });
     },
   });
 
@@ -79,6 +56,7 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
     shellRoutes({
       config,
       session,
+      signIn,
       areas: AREAS,
       pages: PAGES,
       demoTenants: () => api.demoTenants(),

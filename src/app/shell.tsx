@@ -20,6 +20,7 @@ import type { TenantSummary } from '../shared/domain/tenant';
 import type { TenantId } from '../shared/domain/tenantId';
 import type { LastUsedTenant } from './activeTenant';
 import type { AreaDescriptor, PageDescriptor } from './areaDescriptor';
+import type { LoadedGateway } from './loadGateway';
 
 /** Reads tenants; its adapter follows the API contract. */
 export interface TenantDirectory {
@@ -31,7 +32,9 @@ export interface TenantDirectory {
 
 export interface ShellDependencies {
   readonly config: ProfileConfig;
-  readonly session: Pick<TabSession, 'viewer' | 'signOut'>;
+  readonly session: Pick<TabSession, 'viewer' | 'signOut' | 'signedIn'>;
+  /** The sign-in adapter the sign-in pages use. */
+  readonly signIn: LoadedGateway;
   readonly areas: readonly AreaDescriptor[];
   readonly pages: readonly PageDescriptor[];
   readonly demoTenants: () => Promise<readonly DemoTenant[]>;

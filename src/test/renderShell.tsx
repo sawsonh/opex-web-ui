@@ -5,9 +5,12 @@ import type { ComponentType } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { onTestFinished, vi } from 'vitest';
 import type { AreaDescriptor, PageDescriptor } from '../app/areaDescriptor';
+import type { LoadedGateway } from '../app/loadGateway';
 import { routerTarget } from '../app/routerNavigation';
 import { shellRoutes, type ShellDependencies, type TenantDirectory } from '../app/shell';
 import type { DemoTenant } from '../platform/api/createApiClient';
+import type { AuthGateway } from '../platform/auth/cognitoGateway';
+import type { LocalGateway } from '../platform/auth/localGateway';
 import { createTabSession } from '../platform/auth/tabSession';
 import type { UserContext } from '../platform/auth/userContext';
 import type { Profile, ProfileConfig } from '../platform/config/profileConfig';
@@ -162,10 +165,59 @@ export function testPages(): PageDescriptor[] {
   ];
 }
 
+/** A Cognito gateway whose sign-in methods are spies; override them per test. */
+export function fakeAuthGateway(overrides: Partial<AuthGateway> = {}) {
+  const notCalled = () => Promise.reject(new Error('not expected in this test'));
+  return {
+    accessToken: vi.fn(() => Promise.resolve('token')),
+    signOut: vi.fn(() => Promise.resolve()),
+    restore: vi.fn(() => Promise.resolve(null)),
+    sessionEndedMessage: 'Your session has ended. Sign in again.',
+    signIn: vi.fn<AuthGateway['signIn']>(notCalled),
+    completeNewPassword: vi.fn<AuthGateway['completeNewPassword']>(notCalled),
+    completeTotpSetup: vi.fn<AuthGateway['completeTotpSetup']>(notCalled),
+    completeTotp: vi.fn<AuthGateway['completeTotp']>(notCalled),
+    changePassword: vi.fn<AuthGateway['changePassword']>(notCalled),
+    requestPasswordReset: vi.fn<AuthGateway['requestPasswordReset']>(notCalled),
+    confirmPasswordReset: vi.fn<AuthGateway['confirmPasswordReset']>(notCalled),
+    ...overrides,
+  };
+}
+
+/** A LOCAL gateway whose identities sign in as the users given. */
+export function fakeLocalGateway(users: Readonly<Record<string, UserContext>>) {
+  const signInAs = vi.fn((label: string) => {
+    const user = users[label];
+    return user ? Promise.resolve(user) : Promise.reject(new Error(`no identity ${label}`));
+  });
+  const gateway: LocalGateway = {
+    accessToken: () => Promise.resolve('token'),
+    signOut: () => Promise.resolve(),
+    restore: () => Promise.resolve(null),
+    sessionEndedMessage:
+      'This development token has expired; mint a new one with `dotnet user-jwts`.',
+    signInAs,
+  };
+  const loaded: LoadedGateway = {
+    kind: 'local',
+    gateway,
+    identities: Object.entries(users).map(([label, user]) => ({
+      label,
+      pool: user.pool,
+      token: 'aaa.bbb.ccc',
+    })),
+  };
+  return { loaded, signInAs };
+}
+
 export interface ShellScenario {
   readonly path: string;
   readonly user?: UserContext;
   readonly areas?: AreaDescriptor[];
+  /** Defaults to stand-ins for every page. */
+  readonly pages?: readonly PageDescriptor[];
+  /** Defaults to a fake of the adapter `authKind` names. */
+  readonly signIn?: LoadedGateway;
   readonly demoTenants?: () => Promise<readonly DemoTenant[]>;
   readonly tenants?: Partial<TenantDirectory>;
   readonly profile?: Profile;
@@ -234,11 +286,18 @@ export function renderShell(scenario: ShellScenario) {
   });
   if (scenario.user) session.signedIn(scenario.user);
 
+  const authKind = scenario.signIn?.kind ?? scenario.authKind ?? 'cognito';
+  const signIn: LoadedGateway =
+    scenario.signIn ??
+    (authKind === 'local'
+      ? fakeLocalGateway({}).loaded
+      : { kind: 'cognito', gateway: fakeAuthGateway() });
   const dependencies: ShellDependencies = {
-    config: configFor(scenario.profile ?? 'PROD', scenario.authKind ?? 'cognito'),
+    config: configFor(scenario.profile ?? 'PROD', authKind),
     session,
+    signIn,
     areas,
-    pages: testPages(),
+    pages: scenario.pages ?? testPages(),
     demoTenants,
     tenants: { allTenants, tenant: tenantDetails },
     lastUsedTenant: { read: () => lastUsed.value, write: writeLastUsed },
@@ -269,6 +328,7 @@ export function renderShell(scenario: ShellScenario) {
     ...view,
     user: userEvent.setup(),
     router,
+    session,
     areas,
     allTenants,
     tenantDetails,

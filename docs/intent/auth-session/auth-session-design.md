@@ -88,7 +88,7 @@ Failures reject with an `AuthError`:
 
 ### LOCAL adapter
 
-- Present only in bundles whose `ProfileConfig.auth.kind` is `local`; it is loaded through a dynamic import that the build eliminates for other profiles.
+- Present only in bundles whose `ProfileConfig.auth.kind` is `local`. The Vite configuration sets a build-time constant from the parsed `auth.kind`, and the dynamic import of the LOCAL adapter sits behind it, so the build eliminates that import from Cognito bundles. The dev server and tests set the constant on, so either adapter can load there.
 - Implements `SessionGateway` plus `signInAs(label)`, called when the user chooses one of the configured development identities on the LOCAL sign-in page; the identity's token becomes the session's access token. There is no password, challenge, refresh, change, or reset; those UI actions are hidden in LOCAL.
 - An expired development token produces a `401` from the local API, which ends the session and returns to the LOCAL sign-in page with "This development token has expired; mint a new one with `dotnet user-jwts`."
 
@@ -178,9 +178,18 @@ any tab signs out ── {type:'signed-out'} ──▶ every tab clears tokens a
 | `/sign-in/forgot`, `/admin/sign-in/forgot` | Email → emailed code + new password |
 | `/account/password` | Signed-in only, Cognito pools only: current and new password |
 
+- The pages are React components in `src/app/sign-in/`, registered in the page registry like any other page. They reach the gateway through the shell's dependencies — the loaded gateway and its kind — so `platform/auth` stays free of React.
 - Opening a sign-in route while signed in shows "You're signed in as {email}" with "Go to OpEx" and "Sign out" instead of the form, including when the route is for the other pool.
-- Password inputs allow paste and password managers (`autocomplete` attributes set for current/new password and one-time code).
-- After `done`, the user goes to the return-to path, or else their home.
+- Email is trimmed before it is sent. While a request to Cognito is in flight, the page's submit button is disabled, so a double click sends one attempt.
+- Each `AuthError` is shown as in the table above. `network` reads "Can't reach the sign-in service. Try again."; submitting the form again is the retry, and the values entered are kept. `passwordResetRequired` reads "You need to reset your password." with a link to the pool's "Forgot password" page.
+- `tooManyAttempts` shows "Too many attempts. Try again in {n} seconds.", counting down from 30 with the submit button disabled; at zero the message clears and the button is enabled.
+- The TOTP setup step renders the `otpauth://` URI as an SVG QR code built in the browser with the `qrcode` library, labelled for assistive technology, with the secret as text beneath it.
+- Password inputs allow paste and password managers (`autocomplete` attributes set for current/new password and one-time code). Code inputs also use `inputmode="numeric"`.
+- After `done`, the session is marked signed in and the user goes to the return-to path, or else their home, replacing the sign-in page in history so Back does not return to the form.
+- The return-to path is the `returnTo` query parameter. It is used only if it contains no backslash or control character, begins with `/` but not `//`, and resolves against the page's origin to that same origin. Backslashes and tabs are rejected outright because browsers treat `/\host` and `/<tab>/host` as `//host`.
+- "Forgot password" first asks for an email, then for the emailed code and a new password. Once the reset is confirmed, the page says "Your password has been reset." with a link to the pool's sign-in page.
+- `/account/password` asks for the current and a new password. A wrong current password (`invalidCredentials`) reads "Your current password is incorrect"; success reads "Your password has been changed."
+- In LOCAL, the sign-in pages list every configured development identity as a "Sign in as {label}" button, with no email or password form; the forgot-password links and "Change password" are absent, and `/sign-in/forgot`, `/admin/sign-in/forgot`, and `/account/password` show the not-found page.
 
 ## Decisions & Alternatives
 
@@ -192,6 +201,9 @@ any tab signs out ── {type:'signed-out'} ──▶ every tab clears tokens a
 | Signed-in tab on a demo route | Redirect to signed-in home | Show demo alongside the session | One state per tab keeps the request guard and the demo containment metric simple to reason about. |
 | Handoff timeout | 300 ms, first offer wins | Longer wait; leader election | Same-machine channel replies are near-instant; a short wait keeps cold starts fast. |
 | Uniform sign-in error | One message for unknown user, wrong password, disabled user | Distinct messages | Prevents account enumeration from the sign-in form. |
+| Sign-in page location | `src/app/sign-in/`, reaching the gateway through shell dependencies | React components in `platform/auth` | `platform` holds ports and adapters with no UI; the shell already composes the gateway, session, and router these pages need. |
+| TOTP QR code | `qrcode` library, rendered to SVG elements in the browser | A QR web service; drawing a canvas | The secret must not leave the browser; SVG elements need no canvas and no injected markup. |
+| LOCAL adapter exclusion | Build-time constant from the parsed `auth.kind` guarding the dynamic import | Branching on `import.meta.env.VITE_PROFILE` | Only a constant the bundler can evaluate removes the import, and the auth kind, not the profile, is what selects the adapter. |
 | Capability policy location | Pure `can()` in `platform/auth` | Per-area role checks; in the app shell | Areas cannot import the shell, and one encoding of the capability table keeps the areas consistent with each other and with the HLD. |
 
 ## Open Questions & Future Decisions
