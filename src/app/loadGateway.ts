@@ -10,6 +10,24 @@ export type LoadedGateway =
     }
   | { readonly kind: 'cognito'; readonly gateway: AuthGateway };
 
-export function loadGateway(_auth: AuthConfig, _storage: Storage): Promise<LoadedGateway> {
-  return Promise.reject(new Error('Not implemented'));
+/** The sign-in adapter for `auth.kind`; each is loaded only when it is the one configured. */
+// @spec CFG-013
+export async function loadGateway(auth: AuthConfig, storage: Storage): Promise<LoadedGateway> {
+  if (auth.kind === 'local') {
+    const { createLocalGateway } = await import('../platform/auth/localGateway');
+    return {
+      kind: 'local',
+      gateway: createLocalGateway({ identities: auth.identities, storage }),
+      identities: auth.identities,
+    };
+  }
+  const { createCognitoGateway } = await import('../platform/auth/cognitoGateway');
+  return {
+    kind: 'cognito',
+    gateway: createCognitoGateway({
+      mainPool: auth.mainPool,
+      adminPool: auth.adminPool,
+      storage,
+    }),
+  };
 }

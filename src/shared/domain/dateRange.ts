@@ -78,10 +78,28 @@ export function localCalendarDate(now: Date): CalendarDate {
   return format({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });
 }
 
-export function parseCalendarDate(_value: string): CalendarDate | null {
-  throw new Error('Not implemented');
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `value` if it is a real calendar date in `YYYY-MM-DD` form, otherwise `null`. */
+// @spec SHELL-RANGE-007
+export function parseCalendarDate(value: string): CalendarDate | null {
+  const match = CALENDAR_DATE.exec(value);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (year < 1) return null;
+  const date = fromUtcMs(Date.UTC(year, month - 1, day));
+  return date.year === year && date.month === month && date.day === day ? value : null;
 }
 
-export function isDateRangePreset(_value: string): _value is DateRangePreset {
-  throw new Error('Not implemented');
+const PRESETS: readonly string[] = [
+  'last-7-days',
+  'last-30-days',
+  'last-90-days',
+  'last-quarter',
+  'year-to-date',
+] satisfies DateRangePreset[];
+
+// @spec SHELL-RANGE-007
+export function isDateRangePreset(value: string): value is DateRangePreset {
+  return PRESETS.includes(value);
 }

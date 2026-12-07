@@ -1,4 +1,17 @@
 import type { RouteObject } from 'react-router';
+import { Layout } from './layout/Layout';
+import { DemoPicker } from './pages/DemoPicker';
+import { NotFound } from './pages/StatusPages';
+import {
+  DemoTenantRoute,
+  FirstArea,
+  GlobalAreaRoute,
+  Home,
+  PageRoute,
+  TenantAreaRoute,
+  TenantRoute,
+} from './routes/routeElements';
+import { ShellContext } from './shellContext';
 import type { DemoTenant } from '../platform/api/createApiClient';
 import type { TabSession } from '../platform/auth/tabSession';
 import type { ProfileConfig } from '../platform/config/profileConfig';
@@ -30,6 +43,34 @@ export interface ShellDependencies {
   readonly reload: () => void;
 }
 
-export function shellRoutes(_dependencies: ShellDependencies): RouteObject[] {
-  throw new Error('Not implemented');
+/** Every route, built from the area and page descriptors it is given and nothing else. */
+// @spec SHELL-COMP-002
+export function shellRoutes(dependencies: ShellDependencies): RouteObject[] {
+  const areaChildren: RouteObject[] = [
+    { index: true, element: <FirstArea /> },
+    { path: ':area', element: <TenantAreaRoute /> },
+  ];
+  return [
+    {
+      element: (
+        <ShellContext value={dependencies}>
+          <Layout />
+        </ShellContext>
+      ),
+      children: [
+        { index: true, element: <Home /> },
+        { path: 'demo', element: <DemoPicker /> },
+        { path: 'demo/:tenantId', element: <DemoTenantRoute />, children: areaChildren },
+        { path: 't/:tenantId', element: <TenantRoute />, children: areaChildren },
+        ...dependencies.pages.map((page) => ({
+          path: page.path,
+          element: <PageRoute page={page} />,
+        })),
+        ...dependencies.areas
+          .filter((area) => area.scope === 'global')
+          .map((area) => ({ path: area.path, element: <GlobalAreaRoute area={area} /> })),
+        { path: '*', element: <NotFound /> },
+      ],
+    },
+  ];
 }

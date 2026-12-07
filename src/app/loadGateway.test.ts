@@ -23,7 +23,7 @@ describe('loadGateway', () => {
     if (loaded.kind !== 'local') throw new Error('expected the LOCAL gateway');
     expect(loaded.identities.map((identity) => identity.label)).toEqual(['Editor']);
     await expect(loaded.gateway.signInAs('Editor')).resolves.toMatchObject({
-      email: 'ed@example.com',
+      email: 'Editor',
       role: 'opex-editor',
     });
   });

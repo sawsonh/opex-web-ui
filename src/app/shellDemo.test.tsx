@@ -57,7 +57,7 @@ describe('/demo', () => {
 
   it('shows the failure with a retry when the demo list cannot be loaded', async () => {
     let attempts = 0;
-    const shell = await landOn({
+    const shell = renderShell({
       path: '/demo',
       demoTenants: () => {
         attempts += 1;
@@ -66,6 +66,7 @@ describe('/demo', () => {
           : Promise.resolve(DEMO_TENANTS);
       },
     });
+    await screen.findByRole('alert');
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load this data");
     await shell.user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Choose a demo' })).toBeVisible();

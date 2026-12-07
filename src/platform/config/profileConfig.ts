@@ -191,6 +191,11 @@ export function parseProfileConfig(env: ProfileEnv): ProfileConfigResult {
   return { ok: true, config: deepFreeze({ profile, auth }) };
 }
 
-export function validateProfileEnv(_env: ProfileEnv): void {
-  throw new Error('Not implemented');
+/** For the build: throws, listing every problem, if the configuration is invalid. */
+// @spec CFG-009
+export function validateProfileEnv(env: ProfileEnv): void {
+  const result = parseProfileConfig(env);
+  if (result.ok) return;
+  const lines = result.problems.map((problem) => `  ${problem.variable} ${problem.reason}`);
+  throw new Error(`Invalid profile configuration:\n${lines.join('\n')}`);
 }

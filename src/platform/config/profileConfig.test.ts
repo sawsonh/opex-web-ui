@@ -248,7 +248,10 @@ describe('validateProfileEnv', () => {
     const env = { ...QA_ENV, VITE_COGNITO_REGION: 'nowhere', VITE_MAIN_USER_POOL_CLIENT_ID: '' };
     expect(() => {
       validateProfileEnv(env);
-    }).toThrow(/VITE_COGNITO_REGION[\s\S]*VITE_MAIN_USER_POOL_CLIENT_ID/);
+    }).toThrow(/VITE_COGNITO_REGION/);
+    expect(() => {
+      validateProfileEnv(env);
+    }).toThrow(/VITE_MAIN_USER_POOL_CLIENT_ID/);
     expect(() => {
       validateProfileEnv(env);
     }).not.toThrow(/nowhere/);

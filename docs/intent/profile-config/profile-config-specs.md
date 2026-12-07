@@ -15,11 +15,11 @@ Design: `profile-config-design.md`
 
 ## Build and startup
 
-- [ ] **CFG-009**: When the bundle is built, the Vite configuration shall run the profile configuration parser on the build environment and fail the build if the configuration is invalid.
-- [ ] **CFG-010**: When the application starts, the composition root shall parse the profile configuration once and pass the resulting frozen `ProfileConfig` to the modules that need it.
-- [ ] **CFG-011**: If the profile configuration is invalid at startup, then the application shall render a static "This deployment is misconfigured" page and make no API or Cognito requests.
+- [x] **CFG-009**: When the bundle is built, the Vite configuration shall run the profile configuration parser on the build environment and fail the build if the configuration is invalid.
+- [x] **CFG-010**: When the application starts, the composition root shall parse the profile configuration once and pass the resulting frozen `ProfileConfig` to the modules that need it.
+- [x] **CFG-011**: If the profile configuration is invalid at startup, then the application shall render a static "This deployment is misconfigured" page and make no API or Cognito requests.
 
 ## Shape and use
 
 - [x] **CFG-012**: The `ProfileConfig` shall express the sign-in adapter as an `auth` value discriminated by `kind`: `local` with the development identities, or `cognito` with the region and both pools' user pool id and app client id.
-- [ ] **CFG-013**: The application shall select its sign-in adapter from `ProfileConfig.auth.kind`, and no module shall branch on `ProfileConfig.profile` for behavior other than display.
+- [x] **CFG-013**: The application shall select its sign-in adapter from `ProfileConfig.auth.kind`, and no module shall branch on `ProfileConfig.profile` for behavior other than display.

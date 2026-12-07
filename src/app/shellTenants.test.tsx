@@ -113,7 +113,7 @@ describe('the administrator’s tenant list', () => {
 describe('when the administrator’s tenant list fails to load', () => {
   it('shows the failure with a retry on tenant routes', async () => {
     let calls = 0;
-    const shell = await landOn({
+    const shell = renderShell({
       path: `/t/${TENANT_A}/code-quality`,
       user: ADMIN,
       tenants: {
@@ -123,6 +123,7 @@ describe('when the administrator’s tenant list fails to load', () => {
         },
       },
     });
+    await screen.findByRole('alert');
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load this data");
     expect(shell.areaLoad('code-quality')).not.toHaveBeenCalled();
 
@@ -131,11 +132,12 @@ describe('when the administrator’s tenant list fails to load', () => {
   });
 
   it('keeps the global administrator areas usable', async () => {
-    const shell = await landOn({
+    const shell = renderShell({
       path: `/t/${TENANT_A}/code-quality`,
       user: ADMIN,
       tenants: { allTenants: () => Promise.reject(new Error('offline')) },
     });
+    await screen.findByRole('alert');
     await shell.user.click(
       within(screen.getByRole('navigation', { name: 'Areas' })).getByRole('link', {
         name: 'Access requests',

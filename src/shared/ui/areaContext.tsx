@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import type { DateRange } from '../domain/dateRange';
 import type { TenantId } from '../domain/tenantId';
 
@@ -9,6 +10,10 @@ export interface AreaContext {
   readonly range: DateRange | null;
 }
 
+export const AreaContextProvider = createContext<AreaContext | null>(null);
+
 export function useAreaContext(): AreaContext {
-  throw new Error('Not implemented');
+  const context = useContext(AreaContextProvider);
+  if (context === null) throw new Error('useAreaContext is used outside an area.');
+  return context;
 }
