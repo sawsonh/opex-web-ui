@@ -54,6 +54,11 @@ export default defineConfig(
               allow: { to: { element: { type: 'test-support' } } },
             },
             {
+              // Test support may assemble any part of the app for tests.
+              from: { element: { type: 'test-support' } },
+              allow: { to: { element: { types: ['app', 'area', 'platform', 'shared'] } } },
+            },
+            {
               from: { element: { type: 'app' } },
               allow: { to: { element: { types: ['area', 'platform', 'shared'] } } },
             },

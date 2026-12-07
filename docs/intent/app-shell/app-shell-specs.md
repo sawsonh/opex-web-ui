@@ -12,9 +12,9 @@ Design: `app-shell-design.md`
 
 - [ ] **SHELL-ROUTE-001**: While the session is in the `none` state, `/` shall show the landing page with "View demo", "Sign in", and "Request access".
 - [ ] **SHELL-ROUTE-002**: While the session is in the `signedIn` state, `/` shall redirect to the user's home.
-- [ ] **SHELL-ROUTE-003**: The user's home shall be `/t/{activeTenant}` for a user with a role and at least one tenant, and the "no access yet" page otherwise.
+- [ ] **SHELL-ROUTE-003**: The user's home shall be `/t/{activeTenant}` for a user with a role and at least one tenant choice; `/admin/tenants` for the administrator when the API lists no tenants; and the "no access yet" page otherwise.
 - [ ] **SHELL-ROUTE-004**: When `/t/{tenantId}` or `/demo/{tenantId}` is opened without an area, the App Shell shall redirect to the first area the session may see for that tenant.
-- [ ] **SHELL-ROUTE-005**: When a route that requires the `signedIn` state is opened in the `none` or `demo` state, the App Shell shall navigate to `/sign-in` with that route as return-to.
+- [ ] **SHELL-ROUTE-005**: When a route that requires the `signedIn` state is opened in the `none` or `demo` state, the App Shell shall navigate to `/admin/sign-in` for a route under `/admin/` and to `/sign-in` otherwise, with that route as return-to in the `returnTo` query parameter.
 - [ ] **SHELL-ROUTE-006**: When a route matches no defined route, the App Shell shall show a not-found page with a link home.
 - [ ] **SHELL-ROUTE-007**: When a route requires a capability the session lacks for the route's tenant, the App Shell shall show a not-permitted page and omit the area from navigation.
 
@@ -66,3 +66,4 @@ Design: `app-shell-design.md`
 - [ ] **SHELL-FAIL-001**: If an area throws while rendering, then the App Shell shall show "This section failed to load" with a retry in place of that area, keeping the top bar and navigation working.
 - [ ] **SHELL-FAIL-002**: If an area's code chunk fails to load, then the App Shell shall show "A new version of OpEx is available" with a reload button.
 - [ ] **SHELL-FAIL-003**: The App Shell shall provide shared presentational components for an `ApiError` of kind `forbidden` ("Your account isn't permitted to do this"), `refused` ("Something went wrong", logged without request details), and `network` or `server` ("Couldn't load this data" with retry), for areas to render in place of the failed data.
+- [ ] **SHELL-FAIL-004**: The App Shell shall render nothing in place of data whose request was aborted.

@@ -31,7 +31,8 @@ type AreaDescriptor = {
   id: string;                        // e.g. 'code-quality', 'insights'
   group: 'dimensions' | 'insights' | 'improvement' | 'administration';
   label: string;
-  path: string;                      // segment under the tenant route
+  scope: 'tenant' | 'global';        // under /t/{tenantId}, or a path of its own
+  path: string;                      // tenant: segment under /t/{tenantId}; global: full path
   capability: Capability;            // gates nav and route
   availableInDemo: boolean;
   usesDateRange: boolean;
@@ -39,7 +40,11 @@ type AreaDescriptor = {
 };
 ```
 
-The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module and one entry there; no other module changes.
+The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module and one entry there; no other module changes. Global areas (`/admin/access-requests`, `/admin/tenants`) need no active tenant. Pages that are not areas — the sign-in pages, change password, and the access-request form — are registered beside the areas in the same file, each with its path and lazy loader, so the shell routes to them without importing their modules.
+
+The shell reads tenants through a `TenantDirectory` port: `allTenants()` (the administrator's tenant list) and `tenant(tenantId)` (one tenant's details), each yielding `{ tenantId, name, type }`. Its adapter follows the API contract. The administrator's tenant list is held in the query cache under one key, which Tenant Administration invalidates after creating a tenant.
+
+Navigation requested by Auth & Session carries its return-to path in the `returnTo` query parameter, so a reload of the sign-in page keeps it, and its notice in history state, so a reload drops it.
 
 ## Routes
 
@@ -56,10 +61,10 @@ The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module
 | `/account/password` | signedIn (Cognito pools) | Change password (Auth & Session) |
 | anything else | any | Not-found page with a link home |
 
-- **Home** for a signed-in user is `/t/{activeTenant}`; for a main-pool user with no role or no tenants, the "no access yet" page.
+- **Home** for a signed-in user is `/t/{activeTenant}`; for a main-pool user with no role or no tenants, the "no access yet" page; for the administrator when the API lists no tenants, `/admin/tenants`, where the first tenant is created.
 - Demo routes live under `/demo/{tenantId}`, separate from `/t/{tenantId}`, so the session state is derivable from the route, and a demo link opens the same demo for any visitor. When there are several demo tenants, the top bar shows a demo-tenant switcher in place of the tenant switcher.
 - Areas are lazy-loaded per route. Administrator-only areas are in chunks that other users never request.
-- A route that requires `signedIn` opened in `none` or `demo` goes to `/sign-in` with the route as return-to.
+- A route that requires `signedIn` opened in `none` or `demo` goes to the sign-in page with the route as return-to: `/admin/sign-in` for routes under `/admin/`, which only the administrator can use, and `/sign-in` otherwise.
 
 ## Tenant Selection
 
@@ -132,7 +137,7 @@ Pure domain logic in `shared/domain` (`DateRange`, `DateRangePreset`, `resolvePr
 | `ApiError.network` / `server` after query retries | The view | "Couldn't load this data" with retry |
 | Unknown route | Not-found page | Link home |
 
-Each area renders its own data failures inside its panels; the shell provides the shared presentational components for these states so they look and read the same everywhere.
+Each area renders its own data failures inside its panels, with shared pieces so they look and read the same everywhere: `dataFailureOf(error)` in `platform/api` classifies an error as `forbidden`, `defect`, or `unavailable`, and the `DataFailure` component in `shared/ui` renders that classification. An aborted request shows nothing.
 
 ## Decisions & Alternatives
 
@@ -144,12 +149,14 @@ Each area renders its own data failures inside its panels; the shell provides th
 | Preset links | Stay relative, with resolved dates displayed | Rewrite presets to absolute dates in the URL | A "last 30 days" bookmark is useful precisely because it moves; showing the resolved dates keeps cited numbers unambiguous. |
 | Calendar for "today" and displayed times | The browser's local time zone | UTC; a per-tenant time zone | Users read dates in their own day; the API's values stay UTC and the conversion is a presentation transform. |
 | Tenant switch | Keep area and date range | Reset to the tenant's first area | Keeping the view lets a user compare the same metric across tenants. |
+| Where return-to travels | `returnTo` query parameter | History state; `sessionStorage` | Survives a reload of the sign-in page and needs no storage; Auth & Session validates it before use. |
+| Failure presentation's home | Classifier in `platform/api`, component in `shared/ui` | One component in `app` | Areas may not import `app`, and `shared` may not import `platform`; splitting the two keeps both rules. |
 
 ## Open Questions & Future Decisions
 
 ### Deferred
 1. The earliest date with data, and whether the API's range parameters are calendar dates or UTC instants — affects the custom range's lower bound and how a local range is sent.
-2. The endpoints for the administrator's tenant list and for an editor's tenant details (name, type).
+2. The endpoints behind `TenantDirectory`: the administrator's tenant list and one tenant's details (name, type).
 3. How the insights area chooses which report to read — follows the insights contract. Insights run requests use their own date range picker, limited to 60 days, so the top bar's date range does not constrain them.
 
 ## References

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { importsAnyOf, moduleImports } from '../../test/moduleImports';
-import { localCalendarDate, resolvePreset, type DateRangePreset } from './dateRange';
+import {
+  isDateRangePreset,
+  localCalendarDate,
+  parseCalendarDate,
+  resolvePreset,
+  type DateRangePreset,
+} from './dateRange';
 
 // @spec SHELL-RANGE-001
 describe('resolvePreset', () => {
@@ -32,6 +38,43 @@ describe('localCalendarDate', () => {
 
   it('pads month and day to two digits', () => {
     expect(localCalendarDate(new Date('2026-03-05T20:00:00Z'))).toBe('2026-03-05');
+  });
+});
+
+// @spec SHELL-RANGE-007
+describe('parseCalendarDate', () => {
+  it.each(['2026-08-01', '2028-02-29', '1999-12-31'])('accepts %s', (value) => {
+    expect(parseCalendarDate(value)).toBe(value);
+  });
+
+  it.each([
+    '',
+    '2026-8-1',
+    '2026-08-01T00:00:00Z',
+    ' 2026-08-01',
+    '2026-02-30',
+    '2027-02-29',
+    '2026-13-01',
+    '2026-00-10',
+    '2026-04-31',
+    '0000-01-01',
+    'yesterday',
+  ])('rejects %j', (value) => {
+    expect(parseCalendarDate(value)).toBeNull();
+  });
+});
+
+// @spec SHELL-RANGE-007
+describe('isDateRangePreset', () => {
+  it.each(['last-7-days', 'last-30-days', 'last-90-days', 'last-quarter', 'year-to-date'])(
+    'accepts %s',
+    (value) => {
+      expect(isDateRangePreset(value)).toBe(true);
+    },
+  );
+
+  it.each(['last-31-days', 'LAST-7-DAYS', '', 'toString', 'constructor'])('rejects %j', (value) => {
+    expect(isDateRangePreset(value)).toBe(false);
   });
 });
 

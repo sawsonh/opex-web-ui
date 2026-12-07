@@ -190,3 +190,7 @@ export function parseProfileConfig(env: ProfileEnv): ProfileConfigResult {
   if (auth === undefined) return { ok: false, problems: problems.list };
   return { ok: true, config: deepFreeze({ profile, auth }) };
 }
+
+export function validateProfileEnv(_env: ProfileEnv): void {
+  throw new Error('Not implemented');
+}

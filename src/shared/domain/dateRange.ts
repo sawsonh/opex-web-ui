@@ -77,3 +77,11 @@ export function resolvePreset(preset: DateRangePreset, today: CalendarDate): Dat
 export function localCalendarDate(now: Date): CalendarDate {
   return format({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });
 }
+
+export function parseCalendarDate(_value: string): CalendarDate | null {
+  throw new Error('Not implemented');
+}
+
+export function isDateRangePreset(_value: string): _value is DateRangePreset {
+  throw new Error('Not implemented');
+}

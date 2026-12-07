@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { importsAnyOf, moduleImports } from '../../test/moduleImports';
-import { parseProfileConfig, type ProfileConfigResult, type ProfileEnv } from './profileConfig';
+import {
+  parseProfileConfig,
+  validateProfileEnv,
+  type ProfileConfigResult,
+  type ProfileEnv,
+} from './profileConfig';
 
 const QA_ENV = {
   VITE_PROFILE: 'QA',
@@ -228,5 +233,24 @@ describe('ProfileConfig shape', () => {
     expect(Object.isFrozen(result.config.auth)).toBe(true);
     if (result.config.auth.kind !== 'cognito') throw new Error('expected cognito');
     expect(Object.isFrozen(result.config.auth.mainPool)).toBe(true);
+  });
+});
+
+// @spec CFG-009
+describe('validateProfileEnv', () => {
+  it('accepts a valid build environment', () => {
+    expect(() => {
+      validateProfileEnv(QA_ENV);
+    }).not.toThrow();
+  });
+
+  it('fails with every problem listed, naming variables but no values', () => {
+    const env = { ...QA_ENV, VITE_COGNITO_REGION: 'nowhere', VITE_MAIN_USER_POOL_CLIENT_ID: '' };
+    expect(() => {
+      validateProfileEnv(env);
+    }).toThrow(/VITE_COGNITO_REGION[\s\S]*VITE_MAIN_USER_POOL_CLIENT_ID/);
+    expect(() => {
+      validateProfileEnv(env);
+    }).not.toThrow(/nowhere/);
   });
 });

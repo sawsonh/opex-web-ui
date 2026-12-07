@@ -1,0 +1,294 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ComponentType } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { onTestFinished, vi } from 'vitest';
+import type { AreaDescriptor, PageDescriptor } from '../app/areaDescriptor';
+import { routerTarget } from '../app/routerNavigation';
+import { shellRoutes, type ShellDependencies, type TenantDirectory } from '../app/shell';
+import type { DemoTenant } from '../platform/api/createApiClient';
+import { createTabSession } from '../platform/auth/tabSession';
+import type { UserContext } from '../platform/auth/userContext';
+import type { Profile, ProfileConfig } from '../platform/config/profileConfig';
+import type { CalendarDate } from '../shared/domain/dateRange';
+import type { TenantSummary } from '../shared/domain/tenant';
+import type { TenantId } from '../shared/domain/tenantId';
+import { useAreaContext } from '../shared/ui/areaContext';
+import { memoryStorage } from './memoryStorage';
+
+export const TENANT_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+export const TENANT_B = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+export const TENANT_C = 'cccccccccccccccccccccccc';
+export const DEMO_D = 'dddddddddddddddddddddddd';
+export const DEMO_E = 'eeeeeeeeeeeeeeeeeeeeeeee';
+
+export const ACME: TenantSummary = { tenantId: TENANT_A, name: 'Acme Payments', type: 'CUSTOMER' };
+export const BETA: TenantSummary = { tenantId: TENANT_B, name: 'Beta Search', type: 'CUSTOMER' };
+export const CARGO: TenantSummary = { tenantId: TENANT_C, name: 'Cargo Sandbox', type: 'SANDBOX' };
+export const SHOP: TenantSummary = { tenantId: DEMO_D, name: 'Demo Shop', type: 'DEMO' };
+
+/** Every tenant, as the administrator's tenant list returns them. */
+export const TENANTS: readonly TenantSummary[] = [ACME, BETA, CARGO, SHOP];
+
+export const DEMO_SHOP: DemoTenant = { tenantId: DEMO_D, name: 'Demo Shop' };
+export const DEMO_TENANTS: readonly DemoTenant[] = [
+  DEMO_SHOP,
+  { tenantId: DEMO_E, name: 'Example Bank' },
+];
+
+export function editor(tenants: readonly TenantId[] = [TENANT_A, TENANT_B]): UserContext {
+  return {
+    pool: 'main',
+    userId: 'user-editor',
+    email: 'ed@example.com',
+    role: 'opex-editor',
+    tenants: { kind: 'listed', tenants },
+  };
+}
+
+export const NO_ROLE: UserContext = {
+  pool: 'main',
+  userId: 'user-new',
+  email: 'new@example.com',
+  role: null,
+  tenants: { kind: 'listed', tenants: [] },
+};
+
+export const ADMIN: UserContext = {
+  pool: 'admin',
+  userId: 'user-admin',
+  email: 'admin@example.com',
+  role: 'opex-admin',
+  tenants: { kind: 'all' },
+};
+
+/** An area component that shows what the shell gives it. */
+function areaShowing(label: string): ComponentType {
+  return function Area() {
+    const { tenantId, range } = useAreaContext();
+    return (
+      <>
+        <h1>{label}</h1>
+        <p>tenant: {tenantId ?? 'none'}</p>
+        <p>range: {range ? `${range.from} to ${range.to}` : 'none'}</p>
+      </>
+    );
+  };
+}
+
+function area(
+  descriptor: Omit<AreaDescriptor, 'load'> & { component?: ComponentType },
+): AreaDescriptor {
+  const component = descriptor.component ?? areaShowing(descriptor.label);
+  return { ...descriptor, load: vi.fn(() => Promise.resolve({ default: component })) };
+}
+
+/** Areas like the real registry's: tenant dimensions, insights, settings, and two global ones. */
+export function testAreas(): AreaDescriptor[] {
+  return [
+    area({
+      id: 'code-quality',
+      group: 'dimensions',
+      label: 'Code Quality',
+      scope: 'tenant',
+      path: 'code-quality',
+      capability: 'viewReporting',
+      availableInDemo: true,
+      usesDateRange: true,
+    }),
+    area({
+      id: 'insights',
+      group: 'insights',
+      label: 'Insights',
+      scope: 'tenant',
+      path: 'insights',
+      capability: 'viewInsights',
+      availableInDemo: true,
+      usesDateRange: false,
+    }),
+    area({
+      id: 'tenant-administration',
+      group: 'administration',
+      label: 'Settings',
+      scope: 'tenant',
+      path: 'settings',
+      capability: 'editTenantConfiguration',
+      availableInDemo: false,
+      usesDateRange: false,
+    }),
+    area({
+      id: 'access-requests',
+      group: 'administration',
+      label: 'Access requests',
+      scope: 'global',
+      path: '/admin/access-requests',
+      capability: 'readAccessRequests',
+      availableInDemo: false,
+      usesDateRange: false,
+    }),
+    area({
+      id: 'tenants',
+      group: 'administration',
+      label: 'Tenants',
+      scope: 'global',
+      path: '/admin/tenants',
+      capability: 'manageTenants',
+      availableInDemo: false,
+      usesDateRange: false,
+    }),
+  ];
+}
+
+/** A page standing in for one that another segment owns. */
+function pageShowing(title: string): ComponentType {
+  return function Page() {
+    return <h1>{title}</h1>;
+  };
+}
+
+export function testPages(): PageDescriptor[] {
+  const page = (path: string, title: string, requires: PageDescriptor['requires']) => ({
+    path,
+    title,
+    requires,
+    load: () => Promise.resolve({ default: pageShowing(title) }),
+  });
+  return [
+    page('/sign-in', 'Sign in', 'any'),
+    page('/admin/sign-in', 'Administrator sign in', 'any'),
+    page('/request-access', 'Request access', 'any'),
+    page('/account/password', 'Change password', 'signedIn'),
+  ];
+}
+
+export interface ShellScenario {
+  readonly path: string;
+  readonly user?: UserContext;
+  readonly areas?: AreaDescriptor[];
+  readonly demoTenants?: () => Promise<readonly DemoTenant[]>;
+  readonly tenants?: Partial<TenantDirectory>;
+  readonly profile?: Profile;
+  readonly authKind?: 'local' | 'cognito';
+  readonly lastUsed?: TenantId;
+  readonly today?: CalendarDate;
+  readonly notice?: string;
+}
+
+function configFor(profile: Profile, authKind: 'local' | 'cognito'): ProfileConfig {
+  return authKind === 'local'
+    ? { profile, auth: { kind: 'local', identities: [] } }
+    : {
+        profile,
+        auth: {
+          kind: 'cognito',
+          region: 'eu-west-1',
+          mainPool: { userPoolId: 'eu-west-1_Main', clientId: 'main' },
+          adminPool: { userPoolId: 'eu-west-1_Admin', clientId: 'admin' },
+        },
+      };
+}
+
+/** Renders the shell at `path` with the given session, fakes for its ports, and spies. */
+export function renderShell(scenario: ShellScenario) {
+  const areas = scenario.areas ?? testAreas();
+  const lastUsed = { value: scenario.lastUsed ?? null };
+  const allTenants = vi.fn(scenario.tenants?.allTenants ?? (() => Promise.resolve(TENANTS)));
+  const tenantDetails = vi.fn(
+    scenario.tenants?.tenant ??
+      ((tenantId: TenantId) => {
+        const found = TENANTS.find((summary) => summary.tenantId === tenantId);
+        return found ? Promise.resolve(found) : Promise.reject(new Error('not found'));
+      }),
+  );
+  const demoTenants = vi.fn(scenario.demoTenants ?? (() => Promise.resolve(DEMO_TENANTS)));
+  const writeLastUsed = vi.fn((tenantId: TenantId) => {
+    lastUsed.value = tenantId;
+  });
+  const reload = vi.fn();
+  const signOutFromCognito = vi.fn(() => Promise.resolve());
+  const clearDrafts = vi.fn();
+
+  const routerRef: { current?: ReturnType<typeof createMemoryRouter> } = {};
+  const currentPath = () => {
+    const location = routerRef.current?.state.location;
+    return location ? `${location.pathname}${location.search}` : scenario.path;
+  };
+  const session = createTabSession({
+    gateway: {
+      accessToken: () => Promise.resolve('token'),
+      signOut: signOutFromCognito,
+      restore: () => Promise.resolve(null),
+      sessionEndedMessage: 'Your session has ended. Sign in again.',
+    },
+    storage: memoryStorage(),
+    currentPath,
+    navigate: (navigation) => {
+      const { to, state } = routerTarget(navigation);
+      void routerRef.current?.navigate(to, { state });
+    },
+    clearDrafts,
+  });
+  onTestFinished(() => {
+    session.close();
+  });
+  if (scenario.user) session.signedIn(scenario.user);
+
+  const dependencies: ShellDependencies = {
+    config: configFor(scenario.profile ?? 'PROD', scenario.authKind ?? 'cognito'),
+    session,
+    areas,
+    pages: testPages(),
+    demoTenants,
+    tenants: { allTenants, tenant: tenantDetails },
+    lastUsedTenant: { read: () => lastUsed.value, write: writeLastUsed },
+    today: () => scenario.today ?? '2026-08-22',
+    reload,
+  };
+
+  const router = createMemoryRouter(shellRoutes(dependencies), {
+    initialEntries: [
+      {
+        pathname: pathOf(scenario.path),
+        search: searchOf(scenario.path),
+        state: scenario.notice ? { notice: scenario.notice } : null,
+      },
+    ],
+  });
+  routerRef.current = router;
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  return {
+    ...view,
+    user: userEvent.setup(),
+    router,
+    areas,
+    allTenants,
+    tenantDetails,
+    demoTenants,
+    writeLastUsed,
+    reload,
+    signOutFromCognito,
+    clearDrafts,
+    /** Path and query string of the current location. */
+    location: () => `${router.state.location.pathname}${router.state.location.search}`,
+    areaLoad: (id: string) => areas.find((descriptor) => descriptor.id === id)?.load,
+  };
+}
+
+function pathOf(path: string): string {
+  const index = path.indexOf('?');
+  return index === -1 ? path : path.slice(0, index);
+}
+
+function searchOf(path: string): string {
+  const index = path.indexOf('?');
+  return index === -1 ? '' : path.slice(index);
+}
