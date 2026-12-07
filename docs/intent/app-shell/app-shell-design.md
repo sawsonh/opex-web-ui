@@ -44,6 +44,8 @@ The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module
 
 The shell reads tenants through a `TenantDirectory` port: `allTenants()` (the administrator's tenant list) and `tenant(tenantId)` (one tenant's details), each yielding `{ tenantId, name, type }`. Its adapter follows the API contract. The administrator's tenant list is held in the query cache under one key, which Tenant Administration invalidates after creating a tenant.
 
+The shell provides Forms' environment (`FormsProvider`: save-failure mapping, draft owner, draft storage, and the unsaved-changes registry) around every route, owns the router's one unsaved-changes blocker, and lets navigation requested by Auth & Session through it (see Forms).
+
 Navigation requested by Auth & Session carries its return-to path in the `returnTo` query parameter, so a reload of the sign-in page keeps it, and its notice in history state, so a reload drops it.
 
 ## Routes

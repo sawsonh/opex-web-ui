@@ -28,10 +28,29 @@ useConfirmedForm<Values, Saved>({
   toValues: (saved: Saved) => Values;      // how the confirmed record maps back to the form
   fieldPathForApiError?: (apiField: string) => FieldPath<Values> | undefined;
   sensitiveFields?: FieldPath<Values>[];   // never written to drafts
+  loadLatest?: () => Promise<Saved>;       // the current record, for "Load latest version"
+  keepsDrafts?: boolean;                   // default true; false for the public access-request form
 })
 ```
 
-Built on React Hook Form (state, field registration) with a Zod resolver (client validation) and a TanStack Query mutation (submit). Components: `Form`, `Field` (label, input, description, error wiring), `ErrorSummary`, `SaveBar` (submit, status, retry).
+Built on React Hook Form (state, field registration) with a Zod resolver (client validation). The area's `submit` is its mutation's `mutateAsync`, so the mutation's own `onSuccess` invalidates what the write affects. Components: `Form` (the `<form>` element, `noValidate`, with the `ErrorSummary` at its top), `TextField` (label, input or textarea, description, error, length counter), `ChoiceField` (a labelled group of checkboxes with an optional count limit), `ErrorSummary`, `SaveBar` (submit, status, failure message, retry, load latest).
+
+Field ids are `{formKey}-{field path}` with every character outside `[A-Za-z0-9_-]` replaced by `-`, so summary links and `aria-describedby` targets are stable.
+
+## Composition
+
+`shared/forms` imports neither `platform` nor `app`. The shell provides one `FormsProvider` value:
+
+| Member | Provided by | Used for |
+|---|---|---|
+| `failureOf(error)` | `saveFailureOf` in `platform/api`, which maps an `ApiError` to a `SaveFailure` | The save flow's branches |
+| `draftOwner` | The signed-in user's `userId`, or `null` in `none` and `demo` | Draft keys; `null` writes no drafts |
+| `storage` | The tab's `sessionStorage` | Drafts |
+| `unsavedChanges` | A registry the shell creates once | The shell's single navigation blocker and the sign-out check |
+
+The tenant part of a draft key comes from the area context (`useAreaContext().tenantId`, or `-`).
+
+`SaveFailure` is `validation` (with field errors and detail), `conflict`, `network`, `server`, `rateLimited` (with `retryAfterSeconds` when known), `forbidden`, `defect` (`notFound`, `refused`, or anything that is not an `ApiError`), or `null` for `aborted` and `unauthorized`, which show nothing: an aborted save was cancelled, and `unauthorized` ends the session.
 
 ## Save Flow
 
@@ -54,7 +73,10 @@ editing ──submit──▶ client validation ──fails──▶ editing (er
 - **Saved**: the form resets to `toValues(saved)` so what is displayed is the API's record. The area's mutation invalidates the queries the write affects, and other views refetch. A polite live region announces "Saved".
 - **Rejected**: API field errors are placed on fields via `fieldPathForApiError`; errors it cannot place appear in the `ErrorSummary` at the top of the form. The summary lists every error as a link to its field, and focus moves to it.
 - **Conflict**: the form keeps the user's values and offers "Load latest version", which, after confirmation, replaces the form values with the current record from the API. Nothing is merged automatically.
-- **Failed**: the message depends on the `ApiError` kind — network ("Couldn't reach OpEx"), server ("OpEx couldn't save this"), rate limited ("Too many requests — try again in {duration}" with the wait in seconds or minutes and retry disabled until then, or "Too many requests — try again later" when the API gives no `Retry-After`), forbidden ("Your account isn't permitted to do this", no retry).
+- **Conflict** needs `loadLatest`. A form without it states the conflict but offers no "Load latest version". The confirmation asks "Replace your changes with the latest version?" with "Replace" and "Cancel". If loading fails, the failure is shown as for a save, and the user's values stay.
+- **Failed**: the message depends on the `ApiError` kind — network ("Couldn't reach OpEx"), server ("OpEx couldn't save this"), rate limited ("Too many requests — try again in {duration}" with the wait in seconds or minutes and retry disabled until then, or "Too many requests — try again later" when the API gives no `Retry-After`), forbidden ("Your account isn't permitted to do this", no retry). A defect reads "Something went wrong." with no retry and is logged once to the console by kind, never with values.
+- "Retry" submits the form again with its current values, through client validation; they are the failed values unless the user has edited since.
+- The summary's heading is "Check the following", followed by one link per error, in field order, then the errors no field claims.
 - `unauthorized` does not reach the form: Auth & Session ends the session and the draft carries the input across sign-in.
 
 ## Length and Count Limits
@@ -68,7 +90,10 @@ Business-rule limits (HLD § Business rules) are part of a form's Zod schema, us
 ## Unsaved-Changes Guard
 
 - A form is *dirty* when its values differ from the last confirmed values.
-- Navigating away inside the app (React Router blocker) while dirty asks "Discard unsaved changes?" with "Stay" and "Discard".
+- Every mounted form registers with the `unsavedChanges` registry. The shell owns the only React Router blocker — a router supports one at a time — and it blocks when any registered form is dirty.
+- Navigating away inside the app while dirty asks "Discard unsaved changes?" with "Stay" and "Discard". "Discard" deletes the dirty forms' drafts and continues the navigation. A navigation that only changes the query string or hash of the same path is not blocked.
+- Navigation that Auth & Session requests is let through: just before making it, the shell tells the registry to allow the next navigation, and the blocker consumes that allowance on the navigation it sees next. This is how session end, another tab's sign-out, and a sign-out the user has already confirmed avoid the prompt.
+- "Sign out" in the user menu asks the registry first; while any form is dirty it shows the same "Discard unsaved changes?" question, and "Discard" deletes the dirty forms' drafts before signing out.
 - Closing or reloading the tab while dirty triggers the browser's `beforeunload` prompt.
 - Choosing "Sign out" while a form is dirty asks the same question first; "Stay" cancels the sign-out.
 - The guard does not fire after a successful save, and does not fire for the redirect to sign-in when a session ends — the draft covers that case. It also does not fire when another tab signs out: a deliberate sign-out clears everything, including unsaved input, so nothing is left behind on a shared machine.
@@ -76,7 +101,9 @@ Business-rule limits (HLD § Business rules) are part of a form's Zod schema, us
 ## Drafts
 
 - While a form is dirty, its values are written to the tab's `sessionStorage`, debounced by 500 ms, under `opex:draft:{userId}:{tenantId | '-'}:{formKey}`. Fields listed in `sensitiveFields`, and any `type="password"` input, are omitted.
-- On mount, if a draft exists for the same key and differs from `initialValues`, the form restores it and shows "Restored your unsaved changes" with "Discard draft".
+- On mount, if a draft exists for the same key and differs from `initialValues`, the form restores it and shows "Restored your unsaved changes" with "Discard draft". A draft is untrusted input: only a JSON object is restored, only its top-level keys that `initialValues` has are taken, and omitted fields keep their initial values. Anything else is deleted and ignored.
+- "Discard draft" deletes the draft and resets the form to `initialValues`.
+- When a form's values return to the last confirmed values, its draft is deleted.
 - A draft is deleted when the form saves, when the user discards it, and when they confirm leaving with unsaved changes.
 - Signing out deletes all drafts in the tab (`clearAllDrafts()`, called by Auth & Session). A session that ends by expiry or rejection keeps them.
 - Storage reads and writes are wrapped so a full or unavailable `sessionStorage` disables drafts without breaking the form.
@@ -92,6 +119,9 @@ Business-rule limits (HLD § Business rules) are part of a form's Zod schema, us
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| Forms' access to API errors and the session | A `FormsProvider` value from the shell | Importing `platform/api` and `platform/auth` | `shared` may import only `shared`; the shell composes, as it does for the area context. |
+| Unsaved-changes blocker | One shell-owned blocker over a registry of forms | A blocker per form | React Router supports one blocker at a time; one place also gives sign-out a single check. |
+| Retry values | The form's current values | The values of the failed attempt, frozen | A user who fixes something after a failure expects Retry to send what they see. |
 | Client schema library | Zod via the React Hook Form resolver | Yup; hand-written validators | Typed schemas infer the form's `Values` type, so schema and type cannot diverge; Zod is the most common pairing with React Hook Form. |
 | Displayed values after save | Reset to the API's returned record | Keep the submitted values | The API may normalize or default fields; showing its record is the only way "Saved" means what is stored. |
 | Conflict resolution | Keep input; explicit "Load latest version" | Auto-merge; last write wins silently | A silent merge or overwrite could change what the collector does without anyone noticing. |

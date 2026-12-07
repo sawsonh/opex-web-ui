@@ -86,7 +86,7 @@ Design: `auth-session-design.md`
 
 ## Sign-out and session end
 
-- [ ] **AUTH-END-001**: When the user signs out and the unsaved-changes guard allows it, the auth module shall revoke the refresh token with Cognito, clear the tab's tokens even if revocation fails, delete all form drafts in the tab, post `signed-out` on the session channel, and go to the landing page.
+- [x] **AUTH-END-001**: When the user signs out and the unsaved-changes guard allows it, the auth module shall revoke the refresh token with Cognito, clear the tab's tokens even if revocation fails, delete all form drafts in the tab, post `signed-out` on the session channel, and go to the landing page.
 - [x] **AUTH-END-002**: When a tab receives `signed-out` on the session channel, it shall clear its tokens and delete its form drafts, and, if it was in the `signedIn` state, go to the landing page without prompting even if it has unsaved changes.
 - [x] **AUTH-END-003**: When `sessionRejected()` is called or Cognito refuses a token refresh, the auth module shall clear the tab's tokens, keep form drafts, and navigate to the sign-in route of the session's pool with "Your session has ended. Sign in again." and the current route as return-to.
 - [x] **AUTH-END-004**: When `demoRejected()` is called (a demo read returned 401), the application shall navigate to `/demo` with "That demo is no longer available", staying in the demo state.

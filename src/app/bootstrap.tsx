@@ -10,6 +10,7 @@ import {
   type ProfileEnv,
 } from '../platform/config/profileConfig';
 import { localCalendarDate } from '../shared/domain/dateRange';
+import { createUnsavedChanges } from '../shared/forms';
 import { lastUsedTenant } from './activeTenant';
 import { AREAS, PAGES } from './areas';
 import { loadGateway } from './loadGateway';
@@ -37,6 +38,7 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
     },
   });
 
+  const unsavedChanges = createUnsavedChanges();
   const routerRef: { current?: ReturnType<typeof createBrowserRouter> } = {};
   const { session, api } = wireSession({
     gateway: signIn.gateway,
@@ -45,6 +47,8 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
     origin: window.location.origin,
     currentPath: () => `${window.location.pathname}${window.location.search}`,
     navigate: ({ to, state }) => {
+      // The session decided this; unsaved-changes prompts do not apply.
+      unsavedChanges.allowNextNavigation();
       void routerRef.current?.navigate(to, { state });
     },
   });
@@ -63,6 +67,8 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
       tenants: tenantDirectoryPendingContract,
       lastUsedTenant: lastUsedTenant(() => window.localStorage),
       today: () => localCalendarDate(new Date()),
+      unsavedChanges,
+      draftStorage: storage,
       reload: () => {
         window.location.reload();
       },

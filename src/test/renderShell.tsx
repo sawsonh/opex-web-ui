@@ -16,6 +16,7 @@ import type { UserContext } from '../platform/auth/userContext';
 import type { Profile, ProfileConfig } from '../platform/config/profileConfig';
 import type { CalendarDate } from '../shared/domain/dateRange';
 import type { TenantSummary } from '../shared/domain/tenant';
+import { createUnsavedChanges } from '../shared/forms';
 import type { TenantId } from '../shared/domain/tenantId';
 import { useAreaContext } from '../shared/ui/areaContext';
 import { memoryStorage } from './memoryStorage';
@@ -87,10 +88,19 @@ function area(
   return { ...descriptor, load: vi.fn(() => Promise.resolve({ default: component })) };
 }
 
-/** Areas like the real registry's: tenant dimensions, insights, settings, and two global ones. */
-export function testAreas(): AreaDescriptor[] {
+/**
+ * Areas like the real registry's: tenant dimensions, insights, settings, and two global ones.
+ * `components` replaces an area's stand-in component, by area id.
+ */
+export function testAreas(
+  components: Readonly<Record<string, ComponentType>> = {},
+): AreaDescriptor[] {
+  const withComponent = (descriptor: Omit<AreaDescriptor, 'load'>) => {
+    const component = components[descriptor.id];
+    return area(component ? { ...descriptor, component } : descriptor);
+  };
   return [
-    area({
+    withComponent({
       id: 'code-quality',
       group: 'dimensions',
       label: 'Code Quality',
@@ -100,7 +110,7 @@ export function testAreas(): AreaDescriptor[] {
       availableInDemo: true,
       usesDateRange: true,
     }),
-    area({
+    withComponent({
       id: 'insights',
       group: 'insights',
       label: 'Insights',
@@ -110,7 +120,7 @@ export function testAreas(): AreaDescriptor[] {
       availableInDemo: true,
       usesDateRange: false,
     }),
-    area({
+    withComponent({
       id: 'tenant-administration',
       group: 'administration',
       label: 'Settings',
@@ -120,7 +130,7 @@ export function testAreas(): AreaDescriptor[] {
       availableInDemo: false,
       usesDateRange: false,
     }),
-    area({
+    withComponent({
       id: 'access-requests',
       group: 'administration',
       label: 'Access requests',
@@ -130,7 +140,7 @@ export function testAreas(): AreaDescriptor[] {
       availableInDemo: false,
       usesDateRange: false,
     }),
-    area({
+    withComponent({
       id: 'tenants',
       group: 'administration',
       label: 'Tenants',
@@ -261,6 +271,8 @@ export function renderShell(scenario: ShellScenario) {
   const signOutFromCognito = vi.fn(() => Promise.resolve());
   const clearDrafts = vi.fn();
 
+  const unsavedChanges = createUnsavedChanges();
+  const draftStorage = memoryStorage();
   const routerRef: { current?: ReturnType<typeof createMemoryRouter> } = {};
   const currentPath = () => {
     const location = routerRef.current?.state.location;
@@ -277,6 +289,7 @@ export function renderShell(scenario: ShellScenario) {
     currentPath,
     navigate: (navigation) => {
       const { to, state } = routerTarget(navigation);
+      unsavedChanges.allowNextNavigation();
       void routerRef.current?.navigate(to, { state });
     },
     clearDrafts,
@@ -302,6 +315,8 @@ export function renderShell(scenario: ShellScenario) {
     tenants: { allTenants, tenant: tenantDetails },
     lastUsedTenant: { read: () => lastUsed.value, write: writeLastUsed },
     today: () => scenario.today ?? '2026-08-22',
+    unsavedChanges,
+    draftStorage,
     reload,
   };
 
@@ -330,6 +345,8 @@ export function renderShell(scenario: ShellScenario) {
     router,
     session,
     areas,
+    unsavedChanges,
+    draftStorage,
     allTenants,
     tenantDetails,
     demoTenants,

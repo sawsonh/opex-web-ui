@@ -10,6 +10,7 @@ import { useShell } from '../shellContext';
 import { useDemoTenants, useTenancy, type TenantChoice } from '../tenants';
 import { DateRangeControl } from './DateRangeControl';
 import { EnvironmentBadge } from './EnvironmentBadge';
+import { ShellForms } from './ShellForms';
 import { TenantSwitcher } from './TenantSwitcher';
 import { UserMenu } from './UserMenu';
 
@@ -138,7 +139,9 @@ export function Layout() {
       )}
       <main ref={main}>
         {notice !== undefined && <p role="status">{notice}</p>}
-        <Outlet />
+        <ShellForms draftOwner={user?.userId ?? null}>
+          <Outlet />
+        </ShellForms>
       </main>
     </>
   );

@@ -17,6 +17,7 @@ import type { TabSession } from '../platform/auth/tabSession';
 import type { ProfileConfig } from '../platform/config/profileConfig';
 import type { CalendarDate } from '../shared/domain/dateRange';
 import type { TenantSummary } from '../shared/domain/tenant';
+import type { UnsavedChanges } from '../shared/forms';
 import type { TenantId } from '../shared/domain/tenantId';
 import type { LastUsedTenant } from './activeTenant';
 import type { AreaDescriptor, PageDescriptor } from './areaDescriptor';
@@ -42,6 +43,10 @@ export interface ShellDependencies {
   readonly lastUsedTenant: LastUsedTenant;
   /** The user's local calendar date. */
   readonly today: () => CalendarDate;
+  /** The forms on screen, for the unsaved-changes guard. */
+  readonly unsavedChanges: UnsavedChanges;
+  /** Where forms keep drafts: the tab's `sessionStorage`. */
+  readonly draftStorage: Storage;
   /** Reloads the page, to pick up a new release. */
   readonly reload: () => void;
 }

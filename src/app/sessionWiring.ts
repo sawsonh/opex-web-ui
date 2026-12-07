@@ -2,14 +2,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createApiClient, type ApiClient } from '../platform/api/createApiClient';
 import type { SessionGateway } from '../platform/auth/sessionGateway';
 import { createTabSession } from '../platform/auth/tabSession';
+import { clearAllDrafts } from '../shared/forms';
 import { routerTarget, type RouterTarget } from './routerNavigation';
-
-const DRAFT_KEY_PREFIX = 'opex:draft:';
-
-function clearDrafts(storage: Storage): void {
-  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
-  for (const key of keys) if (key?.startsWith(DRAFT_KEY_PREFIX)) storage.removeItem(key);
-}
 
 export interface SessionWiringOptions {
   readonly gateway: SessionGateway;
@@ -39,7 +33,7 @@ export function wireSession<Paths extends object = object>(options: SessionWirin
       navigate(routerTarget(navigation));
     },
     clearDrafts: () => {
-      clearDrafts(storage);
+      clearAllDrafts(storage);
     },
   });
   const api: ApiClient<Paths> = createApiClient<Paths>({
