@@ -7,62 +7,95 @@ prefix: DV
 
 ## Context and Design Philosophy
 
-Development Velocity is the reporting dimension for pull-request flow collected from GitHub. It shows how long pull requests take to be engaged with and merged, how complex they are, and how review attention relates to complexity, at the tenant level and by repository, over the selected date range.
+Development Velocity is the reporting dimension for pull-request flow collected from GitHub. It shows how long pull requests take to merge, how long they wait for someone to engage, how large they are, and how much discussion they get, for the whole tenant and per repository, over the selected date range.
 
-It follows the reference shape set by Code Quality (`docs/intent/code-quality/code-quality-design.md`): four layers, pages built from Charting's dimension page kit (tiles, one chart panel per metric, source-item table with comparison, granularity control, "Open RCA ticket"). This document records what is specific to Development Velocity: duration statistics and the per-pull-request scatter view.
+`opex-web-api` serves each metric in the shape its `api-conventions` design defines for every reporting area (*Reporting-area metrics*), so this dimension is a thin layer over Charting's dimension page kit: it names the metrics, says how each reads, and maps the API's responses to the kit's types. Its API counterpart is `opex-web-api`'s `development-velocity` design.
+
+Principles:
+
+- **Show the API's numbers.** Every value, bucket or range, its sample size, and its change from the previous period come from the API. The UI never combines repositories, averages buckets, or computes a change.
+- **Say what the number is.** The API serves means, not medians, so the labels say "mean". The aggregator defines what a cycle, an engagement, and a comment are; the UI restates those definitions and never changes them.
+- **No per-pull-request data.** The API serves no individual pull requests, so there is no per-pull-request view.
 
 ## Metrics
 
-| Metric id | Label | Unit | Better when | Meaning (defined upstream) |
-|---|---|---|---|---|
-| `dv.pr-cycle-time` | PR Cycle Time | duration | lower | Ready for Review → Merge |
-| `dv.pr-time-to-first-engagement` | Time to First Engagement | duration | lower | Ready for Review → first review or comment by someone other than the author |
-| `dv.pr-first-engagement-to-merge` | First Engagement → Merge | duration | lower | First engagement → merge |
-| `dv.pr-complexity` | PR Complexity | count | lower | The collector's complexity score per pull request |
-| `dv.pr-complexity-comment-ratio` | Complexity vs. Comments | ratio | — (neutral) | Review comments relative to complexity |
+Each metric is a route segment under `/v1/tenants/{tenantId}/development-velocity/`, and the route segment is the metric's id. They appear in this order on the page:
 
-- **Statistics.** For each bucket the API returns a statistic per metric (for example the median, and the 90th percentile when available). Each series is labeled with the statistic the API names ("PR Cycle Time — median"). The UI never computes a statistic from per-PR data.
-- **Neutral direction.** Whether a given ratio is healthy depends on how it combines with complexity and cycle time — many comments on a complex pull request can be healthy engagement that lengthens cycle time, while few comments and a short cycle time can be a concern. Interpreting that is `opex-insights-workflow`'s job, so the ratio's change indicator shows the direction without "better"/"worse".
-- **Sample size.** Each bucket's pull-request count, when the API provides it, appears in the hover ("based on 14 PRs"), so a statistic over very few pull requests is visibly thin.
+| Metric id | Label | Chart | Unit (API → UI) | Better | Sample noun |
+|---|---|---|---|---|---|
+| `pr-cycle-time` | PR Cycle Time (mean) | line | `MINUTES` → duration | `LOWER` | pull request |
+| `pr-time-to-first-engagement` | Time to First Engagement (mean) | line | `MINUTES` → duration | `LOWER` | engaged pull request |
+| `pr-first-engagement-to-merge` | First Engagement → Merge (mean) | line | `MINUTES` → duration | `LOWER` | engaged pull request |
+| `pr-complexity` | PR Complexity: Lines Changed (mean) | line | `LINES` → number, "lines" | `LOWER` | pull request |
+| `pr-changed-files` | PR Complexity: Files Changed (mean) | line | `FILES` → number, "files" | `LOWER` | pull request |
+| `pr-complexity-comment-ratio` | Comments per 100 Lines | line | `COMMENTS_PER_100_LINES` → rate, "comments per 100 lines" | none | pull request |
 
-## Per-Pull-Request Scatter
+- **Definitions, as the aggregator states them.** Cycle time runs from the earlier of the first commit and the pull request's opening to its merge. First engagement is the earliest review or comment by a human other than the author, at or after review start and not after merge. Complexity is lines changed (additions plus deletions) and files changed. Comments are human comments up to merge. Bot-authored pull requests are excluded, and a pull request counts on the UTC day it was merged.
+- **Sample sizes.** The two engagement metrics are computed over pull requests that had an engagement, so their sample noun is "engaged pull request"; the others count merged pull requests.
+- **Line charts throughout.** Every metric is a mean or a ratio per bucket, a level that moves over time rather than an amount that accumulates, so each is drawn as a line.
+- **The comment ratio has no better direction.** Many comments on a large change can be healthy review that lengthens cycle time, and few comments on a fast merge can be a concern. Judging it in context is `opex-insights-workflow`'s job, so its change indicator shows up or down without "better" or "worse".
 
-A panel plots one point per merged pull request in the range: complexity on x, review comments on y. Hovering shows the repository, PR number and title, complexity, comments, and cycle time. When the API provides the pull request's GitHub URL, clicking a point offers "Open in GitHub" (a plain link in a new tab; the UI makes no call to GitHub). The scatter respects the breakdown selection: with repositories selected, only their pull requests are plotted, colored by repository.
+## Page
 
-When the API returns more pull requests than it will list per page, the panel states how many are plotted out of the total.
+The page is Charting's `DimensionPage` with:
 
-## Breakdown
+- **Title** "Development Velocity", and the metrics above as `DimensionMetric`s.
+- **Source items:** GitHub repositories, keyed and labeled by their lowercase `owner/name` as the API returns them; table heading "Repository", noun "repository"/"repositories" (so the tenant series reads "All repositories"); default sort PR Cycle Time (mean), descending.
+- **Loaders** bound to the area context's tenant: `loadMetric(metricId, request)` and `loadSourceItems(range)` from the repository port, and `failureOf` = `dataFailureOf`.
 
-Breakdown items are GitHub repositories (`owner/name`). Default sort: PR Cycle Time (median) descending.
+Everything else (tiles, panels, comparison, granularity, the empty and failure states) is the kit's behavior.
+
+## API Mapping
+
+The adapter maps the two endpoints to the kit's types.
+
+**One metric over time** (`GET …/development-velocity/{metric}?from&to[&granularity][&projects]`):
+
+- `granularity` is sent only when chosen, and `projects` only when non-empty, comma-separated.
+- Each series becomes a `MetricSeriesData`: `project`, `dataThrough`, `asOf`, the `summary`'s `value`, `sampleSize` and `changePercent` (`previousValue` is not shown), and its points.
+- A point with `value: null` becomes a gap (`y: null`); otherwise `{ start, end, y: value, partial, sampleSize }`.
+- The response's `metric.unit` and `metric.betterDirection` must equal the metric's definition above. If they differ, the adapter fails the request as a defect, so a value is never formatted in the wrong unit or judged in the wrong direction.
+
+**Repositories** (`GET …/development-velocity/repositories?from&to`):
+
+- Each item becomes a `SourceItemData`: `project` as its key, `configured`, and each listed metric's `value` and `sampleSize` by metric id. Metric ids not defined above are ignored. The list is unpaged; `nextCursor` is ignored.
+
+Until the OAS snapshot exists, the request and response shapes are transcribed from `opex-web-api`'s design into `infrastructure/apiPaths.ts`, as the access-request adapter does.
 
 ## Layers and Registration
 
-| Layer | Specific contents |
+| Layer | Contents |
 |---|---|
-| `domain/` | `DevelopmentVelocityMetricId`, the metric table, statistic labels, the `neutral` direction |
-| `application/` | `DevelopmentVelocityRepository` port; `loadOverview`; `loadPullRequests(tenant, range, repositories)`; `toChartSpecs` |
-| `infrastructure/` | Adapter over the generated client |
-| `ui/` | Page composed from Charting's dimension page kit plus the scatter panel |
+| `domain/` | `DevelopmentVelocityMetricId`, the metric table above as `DimensionMetric`s, the API unit each metric expects. No React or HTTP. |
+| `application/` | `DevelopmentVelocityRepository` port: `metric(tenantId, metricId, request)` → `MetricData`; `repositories(tenantId, range)` → `SourceItemData[]`. |
+| `infrastructure/` | The adapter over the API client, the mapping above, and the transcribed path types. |
+| `ui/` | `DevelopmentVelocityPage`: `DimensionPage` with this dimension's metrics, source items, and loaders. |
 
-Area descriptor: `id: 'development-velocity'`, group `dimensions`, capability `viewReporting`, `availableInDemo: true`, `usesDateRange: true`. Its read routes, including the per-PR list, are added to `DEMO_READ_ROUTES`.
+- Module: `src/dimensions/development-velocity`, exposing only its lazily loaded page.
+- Area descriptor: `id: 'development-velocity'`, label "Development Velocity", group `dimensions`, scope `tenant`, path `development-velocity`, capability `viewReporting`, `availableInDemo: true`, `usesDateRange: true`.
+- `DEMO_READ_ROUTES` gains the seven read routes: the six metrics and `repositories`, each as `/tenants/{tenantId}/development-velocity/<segment>`.
 
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
-| Duration statistic | Whatever the API returns, labeled | UI computes median/p90 from per-PR data | One definition, upstream; the UI only labels it. |
-| Comment ratio direction | Neutral | Lower is better; higher is better | The ratio is healthy or worrying only in combination with complexity and cycle time; that judgment belongs to `opex-insights-workflow`, not to a UI arrow. |
-| Complexity vs. comments view | Per-PR scatter alongside the ratio series | Ratio series only | The scatter shows outliers (large PRs with no review) that an aggregate ratio hides. |
-| PR links | Plain link to GitHub when the API supplies the URL | Embedding PR details from GitHub | The UI never calls source systems. |
+| Statistic shown | The API's mean, labeled "(mean)" | Median and 90th percentile; unlabeled | The API serves means only (its data holds daily sums and counts). Durations are skewed, so a reader who assumes a median would misread them; the label says which. |
+| Complexity | Two metrics, lines changed and files changed | One combined score | The aggregator defines both as plain sums and no weighted score; inventing one would be a metric definition the UI doesn't own. |
+| Per-pull-request scatter | Not shown | Scatter of complexity against comments | The API serves no per-pull-request data. |
+| Unit or direction differing from the definition | Failed as a defect | Follow the response; ignore the response | The labels and directions here are written for specific units; following a different unit silently would mislabel values, and ignoring it would hide a contract change. |
+| Chart kind | Line for every metric | Bars for complexity | Means per bucket are levels, not amounts; bars suggest totals. |
 
 ## Open Questions & Future Decisions
 
 ### Deferred
-1. The complexity score's definition and range, and which statistics the API returns per duration metric.
-2. The per-PR list endpoint's paging limit.
+
+1. **Per-pull-request view.** Waits for a per-pull-request contract from `opex-aggregator-worker` and an endpoint in `opex-web-api`.
+2. **Medians and percentiles.** Wait for the aggregator to store distributions.
+3. **"Open RCA ticket" from a panel.** Deferred with Charting's `OpenRcaTicket`.
 
 ## References
 
-- `docs/intent/code-quality/code-quality-design.md` — reference shape for dimensions
-- `docs/intent/charting/charting-design.md`
-- `docs/high-level-design.md` — Domain: reporting dimensions and metrics
+- `docs/intent/charting/charting-design.md`: Dimension Page Kit, `ChartSpec`, formatting.
+- `docs/intent/app-shell/app-shell-design.md`: area descriptor, area context, date range.
+- `docs/intent/api-client/api-client-design.md`: `DEMO_READ_ROUTES`, `dataFailureOf`.
+- `opex-web-api`: `docs/intent/api-conventions/api-conventions-design.md` (*Reporting-area metrics*), `docs/intent/development-velocity/development-velocity-design.md`.

@@ -68,3 +68,18 @@ describe('the access-requests entries', () => {
     expect(source).not.toMatch(/^import /m);
   });
 });
+
+// @spec DV-REG-001
+describe('the Development Velocity entry', () => {
+  it('is registered as a tenant dimension, readable in the demo, over the date range', () => {
+    expect(AREAS.find((area) => area.id === 'development-velocity')).toMatchObject({
+      label: 'Development Velocity',
+      group: 'dimensions',
+      scope: 'tenant',
+      path: 'development-velocity',
+      capability: 'viewReporting',
+      availableInDemo: true,
+      usesDateRange: true,
+    });
+  });
+});

@@ -6,4 +6,13 @@ export const DEMO_TENANTS_PATH = '/demo-tenants';
  * Reporting-dimension and insights read routes that demo visitors may call. Each dimension
  * adds its routes here in the same change that adds the dimension.
  */
-export const DEMO_READ_ROUTES: readonly string[] = [];
+// @spec DV-REG-002
+export const DEMO_READ_ROUTES: readonly string[] = [
+  '/tenants/{tenantId}/development-velocity/pr-cycle-time',
+  '/tenants/{tenantId}/development-velocity/pr-time-to-first-engagement',
+  '/tenants/{tenantId}/development-velocity/pr-first-engagement-to-merge',
+  '/tenants/{tenantId}/development-velocity/pr-complexity',
+  '/tenants/{tenantId}/development-velocity/pr-changed-files',
+  '/tenants/{tenantId}/development-velocity/pr-complexity-comment-ratio',
+  '/tenants/{tenantId}/development-velocity/repositories',
+];

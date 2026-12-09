@@ -22,7 +22,7 @@ import type { TenantId } from '../shared/domain/tenantId';
 import { useAreaContext } from '../shared/ui/areaContext';
 import { memoryStorage } from './memoryStorage';
 
-export { ACCESS_REQUESTS_AREA, REQUEST_ACCESS_PAGE } from '../app/areas';
+export { ACCESS_REQUESTS_AREA, DEVELOPMENT_VELOCITY_AREA, REQUEST_ACCESS_PAGE } from '../app/areas';
 
 /** The origin the harness's API client sends to: requests go to `${TEST_ORIGIN}/v1/…`. */
 export const TEST_ORIGIN = 'http://localhost';
