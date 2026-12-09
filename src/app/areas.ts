@@ -1,4 +1,5 @@
 import { loadAccessRequestsList, loadRequestAccessPage } from '../access-requests';
+import { loadSettingsPage, loadTenantsPage } from '../administration';
 import { loadDevelopmentVelocityPage } from '../dimensions/development-velocity';
 import type { AreaDescriptor, PageDescriptor } from './areaDescriptor';
 import { SIGN_IN_PAGES } from './sign-in/signInPages';
@@ -14,6 +15,32 @@ export const DEVELOPMENT_VELOCITY_AREA: AreaDescriptor = {
   availableInDemo: true,
   usesDateRange: true,
   load: loadDevelopmentVelocityPage,
+};
+
+// @spec ADMIN-SET-001
+export const SETTINGS_AREA: AreaDescriptor = {
+  id: 'tenant-administration',
+  group: 'administration',
+  label: 'Settings',
+  scope: 'tenant',
+  path: 'settings',
+  capability: 'editTenantConfiguration',
+  availableInDemo: false,
+  usesDateRange: false,
+  load: loadSettingsPage,
+};
+
+// @spec ADMIN-TEN-001
+export const TENANTS_AREA: AreaDescriptor = {
+  id: 'tenants',
+  group: 'administration',
+  label: 'Tenants',
+  scope: 'global',
+  path: '/admin/tenants',
+  capability: 'manageTenants',
+  availableInDemo: false,
+  usesDateRange: false,
+  load: loadTenantsPage,
 };
 
 // @spec ACCESS-LIST-001
@@ -38,7 +65,12 @@ export const REQUEST_ACCESS_PAGE: PageDescriptor = {
 };
 
 /** Every area, in navigation order. */
-export const AREAS: readonly AreaDescriptor[] = [DEVELOPMENT_VELOCITY_AREA, ACCESS_REQUESTS_AREA];
+export const AREAS: readonly AreaDescriptor[] = [
+  DEVELOPMENT_VELOCITY_AREA,
+  SETTINGS_AREA,
+  TENANTS_AREA,
+  ACCESS_REQUESTS_AREA,
+];
 
 /** Every page that is not an area. */
 export const PAGES: readonly PageDescriptor[] = [...SIGN_IN_PAGES, REQUEST_ACCESS_PAGE];

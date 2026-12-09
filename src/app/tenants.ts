@@ -1,11 +1,9 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import type { TenantType } from '../shared/domain/tenant';
+import { TENANT_LIST_KEY, type TenantType } from '../shared/domain/tenant';
 import type { TenantId } from '../shared/domain/tenantId';
 import { signedInUser, useViewer } from './session';
 import { useShell } from './shellContext';
 
-/** Tenant Administration invalidates this key after creating a tenant. */
-export const TENANT_LIST_KEY = ['tenants', 'list'] as const;
 export const DEMO_TENANTS_KEY = ['demo-tenants'] as const;
 
 const tenantDetailsKey = (tenantId: TenantId) => ['tenants', 'details', tenantId] as const;

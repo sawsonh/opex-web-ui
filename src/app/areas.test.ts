@@ -83,3 +83,33 @@ describe('the Development Velocity entry', () => {
     });
   });
 });
+
+// @spec ADMIN-SET-001, ADMIN-TEN-001
+describe('the Tenant Administration entries', () => {
+  it('describe Settings for a tenant and the administrator’s Tenants page', () => {
+    expect(AREAS.find((area) => area.id === 'tenant-administration')).toMatchObject({
+      label: 'Settings',
+      group: 'administration',
+      scope: 'tenant',
+      path: 'settings',
+      capability: 'editTenantConfiguration',
+      availableInDemo: false,
+      usesDateRange: false,
+    });
+    expect(AREAS.find((area) => area.id === 'tenants')).toMatchObject({
+      label: 'Tenants',
+      group: 'administration',
+      scope: 'global',
+      path: '/admin/tenants',
+      capability: 'manageTenants',
+      availableInDemo: false,
+      usesDateRange: false,
+    });
+  });
+
+  it('load lazily, each page from its own module', () => {
+    const imports = moduleImports('src/administration/index.ts');
+    expect(imports.sort()).toEqual(['./ui/SettingsPage', './ui/TenantsPage']);
+    expect(readFileSync('src/administration/index.ts', 'utf8')).not.toMatch(/^import /m);
+  });
+});
