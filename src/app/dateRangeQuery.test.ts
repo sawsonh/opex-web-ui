@@ -59,6 +59,7 @@ describe('readRange with a range that is not valid', () => {
     ['an impossible date', 'from=2026-02-30&to=2026-03-02'],
     ['from after to', 'from=2026-08-10&to=2026-08-09'],
     ['to after today', 'from=2026-08-01&to=2026-08-23'],
+    ['more than 366 days', 'from=2025-08-21&to=2026-08-22'],
     ['only from', 'from=2026-08-01'],
     ['only to', 'to=2026-08-01'],
     ['a preset and custom dates together', 'range=last-7-days&from=2026-08-01&to=2026-08-02'],

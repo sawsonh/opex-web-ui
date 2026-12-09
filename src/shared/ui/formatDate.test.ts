@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCalendarDateRange, formatInstant } from './formatDate';
+import { formatCalendarDate, formatCalendarDateRange, formatInstant } from './formatDate';
 
 /** Intl separates parts with thin and narrow no-break spaces; compare the words only. */
 function plain(text: string): string {
@@ -53,5 +53,14 @@ describe('formatCalendarDateRange', () => {
     expect(plain(formatCalendarDateRange({ from: '2026-08-01', to: '2026-08-31' }, 'en-US'))).toBe(
       'Aug 1 – 31, 2026',
     );
+  });
+});
+
+// @spec SHELL-RANGE-009
+describe('formatCalendarDate', () => {
+  it('shows a calendar date from the API as given, in a time zone behind UTC', () => {
+    expect(new Date().getTimezoneOffset()).toBeGreaterThan(0);
+    expect(formatCalendarDate('2026-01-01', 'en-US')).toBe('Jan 1, 2026');
+    expect(formatCalendarDate('2026-08-12', 'en-GB')).toBe('12 Aug 2026');
   });
 });

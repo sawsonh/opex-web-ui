@@ -89,3 +89,17 @@ export function useDemoTenants(enabled: boolean) {
   const { demoTenants } = useShell();
   return useQuery({ queryKey: DEMO_TENANTS_KEY, queryFn: () => demoTenants(), enabled });
 }
+
+/** The tenant's name for the area context, from the lists the shell already loads; its id until then. */
+// @spec SHELL-COMP-004
+export function useTenantName(tenantId: TenantId | null): string | null {
+  const viewer = useViewer();
+  const demo = viewer !== null && 'demoTenant' in viewer;
+  const demoTenants = useDemoTenants(demo && tenantId !== null);
+  const { choices } = useTenancy();
+  if (tenantId === null) return null;
+  const name = demo
+    ? demoTenants.data?.find((tenant) => tenant.tenantId === tenantId)?.name
+    : choices.find((choice) => choice.tenantId === tenantId)?.label;
+  return name ?? tenantId;
+}

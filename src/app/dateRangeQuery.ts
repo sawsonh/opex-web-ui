@@ -28,11 +28,42 @@ export function resolveRange(selected: SelectedRange, today: CalendarDate): Date
     : { from: selected.from, to: selected.to };
 }
 
-/** Whether a custom range may be shown: real dates, `from` ≤ `to` ≤ today. */
+/** The longest range the API serves, in days, counting both ends. */
+export const MAX_RANGE_DAYS = 366;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The days from `from` to `to`, counting both. */
+function daysIn(from: CalendarDate, to: CalendarDate): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
+}
+
+/** Real dates with `from` ≤ `to` ≤ today, but more days than the API serves. */
+// @spec SHELL-RANGE-010
+export function isTooLongCustomRange(from: string, to: string, today: CalendarDate): boolean {
+  const start = parseCalendarDate(from);
+  const end = parseCalendarDate(to);
+  return (
+    start !== null &&
+    end !== null &&
+    start <= end &&
+    end <= today &&
+    daysIn(start, end) > MAX_RANGE_DAYS
+  );
+}
+
+/** Whether a custom range may be shown: real dates, `from` ≤ `to` ≤ today, at most 366 days. */
+// @spec SHELL-RANGE-007
 export function isValidCustomRange(from: string, to: string, today: CalendarDate): boolean {
   const start = parseCalendarDate(from);
   const end = parseCalendarDate(to);
-  return start !== null && end !== null && start <= end && end <= today;
+  return (
+    start !== null &&
+    end !== null &&
+    start <= end &&
+    end <= today &&
+    daysIn(start, end) <= MAX_RANGE_DAYS
+  );
 }
 
 /** The single value of a parameter, `undefined` when absent, `null` when repeated. */
@@ -78,4 +109,16 @@ export function withoutRange(search: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(search);
   for (const name of RANGE_PARAMETERS) next.delete(name);
   return next;
+}
+
+/** Query parameters that keep their meaning on every page: the date range and granularity. */
+const TRAVELLING_PARAMETERS: readonly string[] = [...RANGE_PARAMETERS, 'granularity'];
+
+/** `search` with only the parameters that travel to another page or tenant, as `?…` or `''`. */
+// @spec SHELL-RANGE-011, SHELL-TENANT-009
+export function travellingSearch(search: string): string {
+  const kept = new URLSearchParams(
+    [...new URLSearchParams(search)].filter(([name]) => TRAVELLING_PARAMETERS.includes(name)),
+  ).toString();
+  return kept === '' ? '' : `?${kept}`;
 }

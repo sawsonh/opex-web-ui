@@ -44,7 +44,7 @@ The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module
 
 The shell reads tenants through a `TenantDirectory` port: `allTenants()` (the administrator's tenant list) and `tenant(tenantId)` (one tenant's details), each yielding `{ tenantId, name, type }`. Its adapter calls `GET /v1/tenants` and `GET /v1/tenants/{tenantId}`, which serve a tenant as `{ id, name, type, created }`. `GET /v1/tenants` is paged; the adapter asks for 100 tenants a page and follows `nextCursor` until it is `null`, so the administrator's list holds every tenant in the API's order (by name, then id). The administrator's tenant list is held in the query cache under one key, which Tenant Administration invalidates after creating a tenant.
 
-Every area and page renders inside an area context, read with `useAreaContext()` from `shared/ui`: the active tenant (or `null`), the resolved date range (or `null` when the area does not use one), and the signed-in user's email (or `null` in `none` and `demo`), so areas need not import the shell or Auth & Session.
+Every area and page renders inside an area context, read with `useAreaContext()` from `shared/ui`: the active tenant (or `null`) and its display name (its name from the API, or its id until the name has loaded or if it fails to load), the resolved date range (or `null` when the area does not use one), the signed-in user's email (or `null` in `none` and `demo`), and `may(capability)`, which answers `can(user, capability, activeTenant)`. Areas use these to show or hide things without importing the shell or Auth & Session; the `Capability` vocabulary lives in `shared/domain` for this reason.
 
 The shell provides Forms' environment (`FormsProvider`: save-failure mapping, draft owner, draft storage, and the unsaved-changes registry) around every route, owns the router's one unsaved-changes blocker, and lets navigation requested by Auth & Session through it (see Forms).
 
@@ -101,10 +101,11 @@ Pure domain logic in `shared/domain` (`DateRange`, `DateRangePreset`, `resolvePr
 | `year-to-date` | 1 January of this year … today |
 | custom | `from` … `to` as given |
 
-- "Today" is the user's local calendar date, from the browser's time zone. Dates and times from the API (UTC) are displayed in that time zone. How a local date range is expressed in the API's query parameters follows the API contract.
+- "Today" is the user's local calendar date, from the browser's time zone. The range is sent to the API as the same calendar dates (`from` and `to`, inclusive), with no time-zone conversion. Instants from the API (UTC) are displayed in the browser's time zone; calendar dates from the API, such as bucket days, are displayed as given.
 - A preset link stays relative: opening `range=last-30-days` tomorrow shows tomorrow's last 30 days. The resolved dates are always displayed next to the preset name, so anyone can cite exactly what they saw.
-- A custom range requires `from` ≤ `to` and `to` ≤ today. An invalid or unparsable range in the URL is replaced by the default and the user is told the link's range was not valid.
+- A custom range requires `from` ≤ `to`, `to` ≤ today, and at most 366 days from `from` to `to` inclusive — the API's limit, which covers the longest preset, year to date. An invalid or unparsable range in the URL is replaced by the default and the user is told the link's range was not valid.
 - Changing the range pushes a history entry, so Back returns to the previous view.
+- **Query parameters that travel.** The range (`range`, `from`, `to`) and the reporting granularity (`granularity`, defined by Charting's dimension page kit) are shared by every area that uses them. Navigation links to another area and tenant-switcher links keep exactly these and drop every other query parameter, which belongs to the page it was set on (such as a dimension page's `compare=`).
 
 ## Layout
 

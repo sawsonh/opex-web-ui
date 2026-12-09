@@ -520,7 +520,6 @@ Pull requests share one QA environment. A newer QA workflow run cancels any in-p
 - **Local API port:** the `LOCAL` profile's `opex-web-api` port is not yet fixed.
 - **Token lifetimes:** access-token and refresh-token validity for each pool's app client.
 - **Tenant endpoints:** the paths of the administrator's tenant list (id, name, type) and tenant creation, and an endpoint through which members read their own tenants' names and types — tenant groups carry only ids.
-- **Date range model:** the earliest date the API holds data for, which bucket granularities (day, week, sprint, month) the API supports for a given date range, and whether range parameters are calendar dates or UTC instants (which fixes how a range chosen in the user's time zone is sent).
 - **Tenant configuration concurrency:** whether the API detects conflicting edits (e.g. a version or ETag) so that two editors cannot silently overwrite each other, and when a saved change takes effect in collection.
 - **Insights contract:** the run-request and rerun endpoints, how a tenant's reports are listed and one is chosen for reading (e.g. by date range), how the API indicates that a `FAILED` report still carries a previous summary, and the shape in which the API reports the paused state and its resume date — defined by `opex-web-api`'s `insights` design.
 - **Anomaly feedback (in progress):** the shape of feedback (e.g. confirm, dismiss), the questionnaire's questions and answer types, and how `opex-insights-workflow` consumes it.

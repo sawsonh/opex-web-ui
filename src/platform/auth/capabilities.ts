@@ -1,17 +1,8 @@
+import type { Capability } from '../../shared/domain/capability';
 import type { TenantId } from '../../shared/domain/tenantId';
 import type { UserContext } from './userContext';
 
-export type Capability =
-  | 'viewReporting'
-  | 'viewInsights'
-  | 'viewImprovement'
-  | 'editTenantConfiguration'
-  | 'requestInsightsRun'
-  | 'giveAnomalyFeedback'
-  | 'writeImprovementTickets'
-  | 'readAccessRequests'
-  | 'manageTenants'
-  | 'submitAccessRequest';
+export type { Capability } from '../../shared/domain/capability';
 
 export interface DemoVisitor {
   /** The tenant in the current `/demo/{tenantId}` route; `null` on `/demo` itself. */

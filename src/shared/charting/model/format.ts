@@ -1,50 +1,77 @@
-export type Unit = 'count' | 'percent' | 'duration' | 'ratio';
+import type { CalendarDate } from '../../domain/dateRange';
+import { formatCalendarDate, formatCalendarDateRange } from '../../domain/calendarDateFormat';
 
-export interface SampleSize {
-  readonly count: number;
-  readonly noun: string;
-  /** Replaces the default lead-in "based on", e.g. "mean of". */
-  readonly lead?: string;
+/** How a metric's values read; see the Charting design, Formatting. */
+export type Unit =
+  | { readonly kind: 'count' }
+  | { readonly kind: 'number'; readonly label: string }
+  | { readonly kind: 'percent' }
+  | { readonly kind: 'duration' }
+  | { readonly kind: 'rate'; readonly label: string };
+
+/** What a metric's sample size counts, e.g. pull requests. */
+export interface SampleNoun {
+  readonly one: string;
+  readonly other: string;
 }
 
-const SECONDS_PER_MINUTE = 60;
-const SECONDS_PER_HOUR = 3_600;
-const SECONDS_PER_DAY = 86_400;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
 
-function decimals(value: number, digits: number, locale: string): string {
+function oneDecimal(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
   }).format(value);
 }
 
-function formatDuration(seconds: number, locale: string): string {
-  if (seconds / SECONDS_PER_DAY >= 1) return `${decimals(seconds / SECONDS_PER_DAY, 1, locale)} d`;
-  if (seconds / SECONDS_PER_HOUR >= 1)
-    return `${decimals(seconds / SECONDS_PER_HOUR, 1, locale)} h`;
-  return `${decimals(seconds / SECONDS_PER_MINUTE, 1, locale)} min`;
+/** Durations arrive in minutes and read in the largest unit that keeps them at least 1. */
+function formatDuration(minutes: number, locale: string): string {
+  if (Math.abs(minutes) >= MINUTES_PER_DAY) {
+    return `${oneDecimal(minutes / MINUTES_PER_DAY, locale)} d`;
+  }
+  if (Math.abs(minutes) >= MINUTES_PER_HOUR) {
+    return `${oneDecimal(minutes / MINUTES_PER_HOUR, locale)} h`;
+  }
+  return `${oneDecimal(minutes, locale)} min`;
 }
 
-/**
- * Formats a metric value for axes, hovers, and tables. The caller supplies the locale
- * (the browser's, in the UI layer) so this model stays free of browser APIs.
- */
-// @spec CHART-FMT-001, CHART-MODEL-001
+// @spec CHART-FMT-001, CHART-FMT-002
 export function formatValue(value: number, unit: Unit, locale: string): string {
-  switch (unit) {
+  switch (unit.kind) {
     case 'count':
-      return decimals(value, 0, locale);
+      return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+    case 'number':
+    case 'rate':
+      return `${oneDecimal(value, locale)} ${unit.label}`;
     case 'percent':
-      return `${decimals(value, 1, locale)}%`;
-    case 'ratio':
-      return decimals(value, 2, locale);
+      return `${oneDecimal(value, locale)}%`;
     case 'duration':
       return formatDuration(value, locale);
   }
 }
 
 // @spec CHART-FMT-005
-export function formatSampleSize(sample: SampleSize, locale: string): string {
-  const noun = sample.count === 1 ? sample.noun : `${sample.noun}s`;
-  return `${sample.lead ?? 'based on'} ${decimals(sample.count, 0, locale)} ${noun}`;
+export function formatSampleSize(count: number, noun: SampleNoun, locale: string): string {
+  const plural = new Intl.PluralRules(locale).select(count);
+  const word = plural === 'one' ? noun.one : noun.other;
+  return `based on ${new Intl.NumberFormat(locale).format(count)} ${word}`;
+}
+
+const MINUS = '−';
+
+// @spec CHART-COLOR-005
+export function formatChange(changePercent: number, locale: string): string {
+  const magnitude = oneDecimal(Math.abs(changePercent), locale);
+  return `${changePercent < 0 ? MINUS : '+'}${magnitude}%`;
+}
+
+/** A bucket's name: its date, or its first and last days. Plain spaces, whatever Intl uses. */
+// @spec CHART-FMT-004
+export function periodName(start: CalendarDate, end: CalendarDate, locale: string): string {
+  const name =
+    start === end
+      ? formatCalendarDate(start, locale)
+      : formatCalendarDateRange({ from: start, to: end }, locale);
+  return name.replace(/\s/g, ' ');
 }

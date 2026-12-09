@@ -7,7 +7,7 @@ Design: `app-shell-design.md`
 - [x] **SHELL-COMP-001**: When the application starts, the composition root shall, in order, parse the profile configuration, create the sign-in adapter and wait for session restore and tab handoff to settle, create the API client and query client, register the area descriptors, and render the router.
 - [x] **SHELL-COMP-002**: The App Shell shall build navigation and area routes only from the area descriptors listed in `src/app/areas.ts`, and shall import no area module's internals.
 - [x] **SHELL-COMP-003**: The App Shell shall load each area's component lazily, on first navigation to that area.
-- [x] **SHELL-COMP-004**: The App Shell shall render every area and page inside an area context giving its active tenant or `null`, its resolved date range or `null`, and the signed-in user's email or `null`.
+- [x] **SHELL-COMP-004**: The App Shell shall render every area and page inside an area context giving its active tenant or `null`, the active tenant's display name or `null`, its resolved date range or `null`, the signed-in user's email or `null`, and a `may(capability)` check answering `can(user, capability, activeTenant)`.
 
 ## Routes
 
@@ -40,7 +40,7 @@ Design: `app-shell-design.md`
 - [x] **SHELL-TENANT-006**: The App Shell shall show each tenant by its name from the API, and by its tenant id until the name has loaded or if it fails to load.
 - [x] **SHELL-TENANT-007**: While the session is `signedIn` and the active tenant's type is known to be `DEMO`, the top bar shall show a "Public demo" badge beside the tenant name, on every area of that tenant, explaining that anyone can view its reporting data and insights without signing in; while the type is unknown, it shall show no badge and block nothing.
 - [x] **SHELL-TENANT-008**: While the session is `signedIn`, the App Shell shall show the tenant switcher only when the user has more than one tenant choice, as a searchable list.
-- [x] **SHELL-TENANT-009**: When the user switches tenant, in the `signedIn` or `demo` state, the App Shell shall keep the current area and date range.
+- [x] **SHELL-TENANT-009**: When the user switches tenant, in the `signedIn` or `demo` state, the App Shell shall keep the current area, date range, and granularity, and drop every other query parameter.
 - [x] **SHELL-TENANT-010**: When a signed-in user arrives at home, the App Shell shall choose as active tenant the tenant last used in this browser if the user may still see it, and otherwise the first of the user's tenant choices.
 - [x] **SHELL-TENANT-011**: If reading or writing the last-used tenant in `localStorage` fails, then the App Shell shall fall back to the first tenant choice without error.
 - [x] **SHELL-TENANT-012**: The tenant directory adapter shall read the administrator's tenant list from `GET /v1/tenants`, 100 tenants a page, following `nextCursor` until it is `null`, and one tenant's details from `GET /v1/tenants/{tenantId}`, mapping each tenant's `id`, `name`, and `type` to a tenant summary.
@@ -53,9 +53,11 @@ Design: `app-shell-design.md`
 - [x] **SHELL-RANGE-004**: When the query string has no range, the App Shell shall use `last-30-days`.
 - [x] **SHELL-RANGE-005**: The App Shell shall display the resolved start and end dates beside a preset's name.
 - [x] **SHELL-RANGE-006**: When a link with a preset range is opened, the App Shell shall resolve the preset against the current date rather than the date the link was made.
-- [x] **SHELL-RANGE-007**: If the query string's range is unparsable, or a custom range has `from` after `to` or `to` after today, then the App Shell shall replace it with the default range and tell the user the link's range was not valid.
+- [x] **SHELL-RANGE-007**: If the query string's range is unparsable, or a custom range has `from` after `to`, `to` after today, or more than 366 days, then the App Shell shall replace it with the default range and tell the user the link's range was not valid.
 - [x] **SHELL-RANGE-008**: When the user changes the date range, the App Shell shall push a browser history entry.
-- [x] **SHELL-RANGE-009**: The App Shell shall display dates and times received from the API in the browser's time zone.
+- [x] **SHELL-RANGE-009**: The App Shell shall display instants received from the API in the browser's time zone, and calendar dates received from the API as given.
+- [x] **SHELL-RANGE-010**: The custom range control shall not accept a range of more than 366 days, and shall say why.
+- [x] **SHELL-RANGE-011**: The App Shell's navigation links to tenant areas shall keep the current date range and granularity and drop every other query parameter.
 
 ## Layout
 

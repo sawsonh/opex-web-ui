@@ -256,6 +256,18 @@ describe('the tenant switcher', () => {
     expect(await screen.findByText(`tenant: ${TENANT_B}`)).toBeVisible();
   });
 
+  it('keeps the granularity and drops the page’s own parameters when switching', async () => {
+    const shell = await landOn({
+      path: `/t/${TENANT_A}/code-quality?range=last-90-days&granularity=week&compare=acme%2Fapi`,
+      user: editor(),
+    });
+    await shell.user.click(screen.getByRole('button', { name: 'Switch tenant' }));
+    await shell.user.click(await screen.findByRole('link', { name: 'Beta Search' }));
+    expect(shell.location()).toBe(
+      `/t/${TENANT_B}/code-quality?range=last-90-days&granularity=week`,
+    );
+  });
+
   it('lists every tenant for the administrator', async () => {
     const shell = await landOn({ path: `/t/${TENANT_A}/code-quality`, user: ADMIN });
     await shell.user.click(screen.getByRole('button', { name: 'Switch tenant' }));

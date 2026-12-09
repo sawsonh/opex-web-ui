@@ -1,4 +1,5 @@
 import { isTenantId, type TenantId } from '../shared/domain/tenantId';
+import { travellingSearch } from './dateRangeQuery';
 
 /** Where a pathname is, as far as the shell's top bar and navigation care. */
 export type Place =
@@ -24,7 +25,7 @@ export function placeOf(pathname: string): Place {
   return { kind: 'other', path: pathname };
 }
 
-/** The same place for another tenant: `/t/{tenantId}/{area}`, keeping the query string. */
+/** A place for a tenant: `/t/{tenantId}/{area}`, keeping the date range and granularity. */
 export function placeFor(
   kind: 'tenant' | 'demo',
   tenantId: TenantId,
@@ -32,5 +33,5 @@ export function placeFor(
   search: string,
 ): string {
   const prefix = kind === 'tenant' ? '/t' : '/demo';
-  return `${prefix}/${tenantId}${areaPath === null ? '' : `/${areaPath}`}${search}`;
+  return `${prefix}/${tenantId}${areaPath === null ? '' : `/${areaPath}`}${travellingSearch(search)}`;
 }

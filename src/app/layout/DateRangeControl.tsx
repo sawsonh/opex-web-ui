@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { DateRangePreset } from '../../shared/domain/dateRange';
 import { formatCalendarDateRange } from '../../shared/ui/formatDate';
-import { isValidCustomRange, readRange, withRange } from '../dateRangeQuery';
+import {
+  MAX_RANGE_DAYS,
+  isTooLongCustomRange,
+  isValidCustomRange,
+  readRange,
+  withRange,
+} from '../dateRangeQuery';
 import { useShell } from '../shellContext';
 
 const PRESET_LABELS: Readonly<Record<DateRangePreset, string>> = {
@@ -16,13 +22,14 @@ const PRESET_LABELS: Readonly<Record<DateRangePreset, string>> = {
 const CUSTOM = 'custom';
 
 /** The date range picker; reads and writes the query string, pushing a history entry. */
-// @spec SHELL-RANGE-003, SHELL-RANGE-005, SHELL-RANGE-008
+// @spec SHELL-RANGE-003, SHELL-RANGE-005, SHELL-RANGE-008, SHELL-RANGE-010
 export function DateRangeControl() {
   const { today } = useShell();
   const [searchParams, setSearchParams] = useSearchParams();
   const todayDate = today();
   const reading = readRange(searchParams, todayDate);
   const [editingCustom, setEditingCustom] = useState(false);
+  const tooLongId = useId();
   const [from, setFrom] = useState(reading.resolved.from);
   const [to, setTo] = useState(reading.resolved.to);
 
@@ -88,9 +95,16 @@ export function DateRangeControl() {
               }}
             />
           </label>
-          <button type="submit" disabled={!isValidCustomRange(from, to, todayDate)}>
+          <button
+            type="submit"
+            disabled={!isValidCustomRange(from, to, todayDate)}
+            aria-describedby={isTooLongCustomRange(from, to, todayDate) ? tooLongId : undefined}
+          >
             Apply
           </button>
+          {isTooLongCustomRange(from, to, todayDate) && (
+            <p id={tooLongId}>Choose at most {MAX_RANGE_DAYS} days.</p>
+          )}
         </form>
       )}
     </div>

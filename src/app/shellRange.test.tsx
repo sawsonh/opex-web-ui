@@ -145,3 +145,71 @@ describe('a link whose date range is not valid', () => {
     expect(shell.router.state.historyAction).toBe('REPLACE');
   });
 });
+
+// @spec SHELL-RANGE-007
+describe('a link whose custom range is longer than the API allows', () => {
+  it('is replaced by the default over 366 days, and kept at 366', async () => {
+    const shell = await landOn({
+      path: `${CODE_QUALITY}?from=2025-08-21&to=2026-08-22`,
+      today: '2026-08-22',
+    });
+    expect(screen.getByRole('status')).toHaveTextContent("The link's date range wasn't valid");
+    expect(shell.location()).toBe(CODE_QUALITY);
+  });
+
+  it('keeps a range of exactly 366 days', async () => {
+    const shell = await landOn({
+      path: `${CODE_QUALITY}?from=2025-08-22&to=2026-08-22`,
+      today: '2026-08-22',
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(shell.location()).toBe(`${CODE_QUALITY}?from=2025-08-22&to=2026-08-22`);
+  });
+});
+
+// @spec SHELL-RANGE-010
+describe('the custom range control', () => {
+  it('will not apply more than 366 days, and says why', async () => {
+    const shell = await landOn({ path: CODE_QUALITY, today: '2026-08-22' });
+    await shell.user.selectOptions(rangeControl(), 'Custom range');
+    const from = screen.getByLabelText('From');
+    await shell.user.clear(from);
+    await shell.user.type(from, '2025-08-21');
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    expect(screen.getByText('Choose at most 366 days.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Apply' })).toHaveAccessibleDescription(
+      'Choose at most 366 days.',
+    );
+
+    await shell.user.clear(from);
+    await shell.user.type(from, '2025-08-22');
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+    expect(screen.queryByText('Choose at most 366 days.')).toBeNull();
+  });
+});
+
+// @spec SHELL-RANGE-011
+describe('navigation links', () => {
+  it('keep the date range and granularity, and drop the page’s own parameters', async () => {
+    await landOn({
+      path: `${CODE_QUALITY}?range=last-90-days&granularity=week&compare=acme%2Fapi&tab=bugs`,
+    });
+    const nav = screen.getByRole('navigation', { name: 'Areas' });
+    expect(within(nav).getByRole('link', { name: 'Insights' })).toHaveAttribute(
+      'href',
+      `/t/${TENANT_A}/insights?range=last-90-days&granularity=week`,
+    );
+    expect(within(nav).getByRole('link', { name: 'Code Quality' })).toHaveAttribute(
+      'href',
+      `/t/${TENANT_A}/code-quality?range=last-90-days&granularity=week`,
+    );
+  });
+
+  it('keep a custom range', async () => {
+    await landOn({ path: `${CODE_QUALITY}?from=2026-08-01&to=2026-08-10&compare=x` });
+    expect(screen.getByRole('link', { name: 'Insights' })).toHaveAttribute(
+      'href',
+      `/t/${TENANT_A}/insights?from=2026-08-01&to=2026-08-10`,
+    );
+  });
+});
