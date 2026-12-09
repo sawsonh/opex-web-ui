@@ -1,6 +1,7 @@
 import { loadAccessRequestsList, loadRequestAccessPage } from '../access-requests';
 import { loadSettingsPage, loadTenantsPage } from '../administration';
 import { loadDevelopmentVelocityPage } from '../dimensions/development-velocity';
+import { loadInsightsPage } from '../insights';
 import type { AreaDescriptor, PageDescriptor } from './areaDescriptor';
 import { SIGN_IN_PAGES } from './sign-in/signInPages';
 
@@ -15,6 +16,19 @@ export const DEVELOPMENT_VELOCITY_AREA: AreaDescriptor = {
   availableInDemo: true,
   usesDateRange: true,
   load: loadDevelopmentVelocityPage,
+};
+
+// @spec INS-AREA-001
+export const INSIGHTS_AREA: AreaDescriptor = {
+  id: 'insights',
+  group: 'insights',
+  label: 'Insights',
+  scope: 'tenant',
+  path: 'insights',
+  capability: 'viewInsights',
+  availableInDemo: true,
+  usesDateRange: false,
+  load: loadInsightsPage,
 };
 
 // @spec ADMIN-SET-001
@@ -67,6 +81,7 @@ export const REQUEST_ACCESS_PAGE: PageDescriptor = {
 /** Every area, in navigation order. */
 export const AREAS: readonly AreaDescriptor[] = [
   DEVELOPMENT_VELOCITY_AREA,
+  INSIGHTS_AREA,
   SETTINGS_AREA,
   TENANTS_AREA,
   ACCESS_REQUESTS_AREA,

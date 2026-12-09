@@ -4,7 +4,7 @@ import { useAreaContext } from '../shared/ui/areaContext';
 import { DEMO_D, TENANT_A, editor, renderShell, testAreas } from '../test/renderShell';
 
 function ContextProbe() {
-  const { tenantId, tenantName, range, signedInEmail, may } = useAreaContext();
+  const { tenantId, tenantName, range, signedInEmail, today, may } = useAreaContext();
   return (
     <>
       <h1>Probe</h1>
@@ -12,11 +12,25 @@ function ContextProbe() {
       <p>{`name ${tenantName ?? 'none'}`}</p>
       <p>{`range ${range ? `${range.from}..${range.to}` : 'none'}`}</p>
       <p>{`email ${signedInEmail ?? 'none'}`}</p>
+      <p>{`today ${today}`}</p>
       <p>{`configure ${String(may('editTenantConfiguration'))}`}</p>
       <p>{`tenants ${String(may('manageTenants'))}`}</p>
     </>
   );
 }
+
+// @spec SHELL-COMP-005
+describe('the area context’s today', () => {
+  it('is the shell clock’s date', async () => {
+    renderShell({
+      path: `/t/${TENANT_A}/code-quality`,
+      user: editor(),
+      today: '2026-12-09',
+      areas: testAreas({ 'code-quality': ContextProbe }),
+    });
+    expect(await screen.findByText('today 2026-12-09')).toBeVisible();
+  });
+});
 
 // @spec SHELL-COMP-004
 describe('the area context', () => {

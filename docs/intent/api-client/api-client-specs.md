@@ -50,6 +50,7 @@ Design: `api-client-design.md`
 - [x] **API-ERR-002**: When a `validation` response body is a Problem Details body with an `errors` array, the API client shall include in the `ApiError` a `fieldErrors` map from each entry's `pointer`, or its `parameter` when it has no pointer, to that entry's `detail` sentences in order, leaving out entries with no string `detail` or with neither key.
 - [x] **API-ERR-003**: When a `429` response carries a `Retry-After` header, the API client shall include its value in seconds as `retryAfterSeconds`.
 - [x] **API-ERR-004**: If an error response body is not JSON, then the API client shall map the error with no detail rather than failing.
+- [x] **API-ERR-005**: When an error response body is a JSON object, the API client shall include it, as parsed, in the `ApiError` as `problem`.
 
 ## Query defaults
 

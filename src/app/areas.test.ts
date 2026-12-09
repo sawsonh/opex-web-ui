@@ -113,3 +113,23 @@ describe('the Tenant Administration entries', () => {
     expect(readFileSync('src/administration/index.ts', 'utf8')).not.toMatch(/^import /m);
   });
 });
+
+// @spec INS-AREA-001
+describe('the Insights entry', () => {
+  it('is registered for a tenant, readable in the demo, without the date range', () => {
+    expect(AREAS.find((area) => area.id === 'insights')).toMatchObject({
+      label: 'Insights',
+      group: 'insights',
+      scope: 'tenant',
+      path: 'insights',
+      capability: 'viewInsights',
+      availableInDemo: true,
+      usesDateRange: false,
+    });
+  });
+
+  it('loads lazily', () => {
+    expect(moduleImports('src/insights/index.ts')).toEqual(['./ui/InsightsPage']);
+    expect(readFileSync('src/insights/index.ts', 'utf8')).not.toMatch(/^import /m);
+  });
+});

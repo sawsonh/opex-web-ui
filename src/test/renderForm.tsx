@@ -108,6 +108,7 @@ export function renderForm(scenario: FormScenario = {}) {
       <AreaContextProvider
         value={{
           tenantId: scenario.tenantId ?? null,
+          today: '2026-08-22',
           tenantName: null,
           range: null,
           signedInEmail: null,

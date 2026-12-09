@@ -25,6 +25,7 @@ import { memoryStorage } from './memoryStorage';
 export {
   ACCESS_REQUESTS_AREA,
   DEVELOPMENT_VELOCITY_AREA,
+  INSIGHTS_AREA,
   REQUEST_ACCESS_PAGE,
   SETTINGS_AREA,
   TENANTS_AREA,

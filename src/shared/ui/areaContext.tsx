@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Capability } from '../domain/capability';
-import type { DateRange } from '../domain/dateRange';
+import type { CalendarDate, DateRange } from '../domain/dateRange';
 import type { TenantId } from '../domain/tenantId';
 
 /** What the shell gives the area it is showing. */
@@ -13,6 +13,8 @@ export interface AreaContext {
   readonly range: DateRange | null;
   /** The signed-in user's email; `null` in the `none` and `demo` states. */
   readonly signedInEmail: string | null;
+  /** Today's date in the user's local time zone, from the shell's clock. */
+  readonly today: CalendarDate;
   /** Whether the viewer has `capability` for the active tenant. Shows or hides; the API enforces. */
   readonly may: (capability: Capability) => boolean;
 }

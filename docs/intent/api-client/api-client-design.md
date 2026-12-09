@@ -107,7 +107,7 @@ demo request ──▶ 401 ──▶ invalidateDemoTenants(); demoRejected(); re
 
 Error bodies are RFC 9457 Problem Details. A validation problem lists its failures in `errors`, each with a `pointer` (a JSON Pointer into the request body, such as `/name`) or a `parameter` (a route or query parameter name), a `code`, and a `detail` sentence. The client turns them into `fieldErrors`, keyed by the pointer, or by the parameter name when there is no pointer, each key holding the `detail` sentences in order. An entry without a string `detail`, or with neither a pointer nor a parameter, is left out of `fieldErrors`. Forms' `fieldPathForApiError` receives these keys.
 
-Area-specific meanings of an error (for example, insights reporting the paused state through a refused run) are mapped by that area's `infrastructure` adapter from the `ApiError` and its detail; the API Client stays domain-free.
+Every error whose body is a JSON object also carries that body, as parsed, in `details.problem`, so an area can read its own problem types and extension members (for example, insights' `urn:opex:problem:insights-paused` with `resumesOn`). Area-specific meanings of an error are mapped by that area's `infrastructure` adapter from the `ApiError`; the API Client stays domain-free and never interprets `type` itself.
 
 ## Query Defaults
 

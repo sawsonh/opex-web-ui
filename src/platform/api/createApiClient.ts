@@ -75,7 +75,17 @@ function problemFieldErrors(
 }
 
 /** Maps an HTTP error response and its parsed body (if JSON) to an `ApiError`. */
+// @spec API-ERR-005
 function statusError(response: Response, body: unknown): ApiError {
+  const error = mappedStatusError(response, body);
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return error;
+  return new ApiError(error.kind, {
+    ...error.details,
+    problem: body as Readonly<Record<string, unknown>>,
+  });
+}
+
+function mappedStatusError(response: Response, body: unknown): ApiError {
   const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   const detail = typeof record.detail === 'string' ? { detail: record.detail } : {};
   const { status } = response;

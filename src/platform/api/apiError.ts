@@ -20,6 +20,8 @@ export interface ApiErrorDetails {
   readonly fieldErrors?: Readonly<Record<string, readonly string[]>>;
   readonly retryAfterSeconds?: number;
   readonly timedOut?: boolean;
+  /** The error's Problem Details body, as parsed, when it is a JSON object. */
+  readonly problem?: Readonly<Record<string, unknown>>;
 }
 
 /** The one error type callers of the API handle. Never carries request headers or tokens. */

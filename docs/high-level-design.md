@@ -298,6 +298,8 @@ sequenceDiagram
 
 - While a report is `ANALYZING` — including after a rerun of its analysis — it has no anomalies, and the UI shows no anomaly feedback questionnaire until the report is `PENDING_FEEDBACK` again.
 - When a rerun of publishing fails on a report that was `FINAL`, the report keeps its previous summary. The UI shows that summary together with the failure and the rerun action.
+- A tenant's reports are listed newest first; the insights area opens the newest and lets the user choose another. Each report covers its own period, so the top bar's date range does not choose or filter reports.
+- **Anomaly feedback** is one submission per report, covering every flagged anomaly: a verdict (legitimate issue or false flag), an answer to each of the anomaly's questions (one of its choices, or "Other" with free text), and, for a legitimate issue, an RCA write-up and an optional action item. The API opens an RCA ticket, and an action ticket when an action item is given, for each legitimate issue, and starts publishing. Feedback cannot be changed once submitted.
 - When the API reports insights as paused by the monthly budget guard — from the guard's status or from a refused run — the insights area shows users who can request runs that insights are paused until the first of next month, with the resume date the API reports, in place of a generic error. Other areas keep working.
 
 ### Writes
@@ -333,8 +335,9 @@ Limits that `opex-web-api` enforces and the UI also enforces, so a user learns o
 | Rule | Limit | Area |
 |---|---|---|
 | Source-system items collected per source system per tenant (GitHub repos, SonarQube projects, Jira projects, PagerDuty services, …) | 10 | Tenant administration |
-| RCA write-up length | 4,000 characters | Improvement (DMAIC) |
+| RCA write-up length | 4,000 characters | Insights, Improvement (DMAIC) |
 | Free-text answer length in the anomaly feedback questionnaire | 1,000 characters | Insights |
+| Action item title length | 200 characters | Insights, Improvement (DMAIC) |
 | Report period length for an insights run request | At most 60 days, counting both ends (end − start ≤ 59 days) | Insights |
 
 - Each limit is a named constant in its area's `domain` layer, equal to the value in the OAS schema; a mismatch is a defect in the UI.
@@ -521,8 +524,6 @@ Pull requests share one QA environment. A newer QA workflow run cancels any in-p
 - **Token lifetimes:** access-token and refresh-token validity for each pool's app client.
 - **Tenant endpoints:** the paths of the administrator's tenant list (id, name, type) and tenant creation, and an endpoint through which members read their own tenants' names and types — tenant groups carry only ids.
 - **Tenant configuration concurrency:** whether the API detects conflicting edits (e.g. a version or ETag) so that two editors cannot silently overwrite each other, and when a saved change takes effect in collection.
-- **Insights contract:** the run-request and rerun endpoints, how a tenant's reports are listed and one is chosen for reading (e.g. by date range), how the API indicates that a `FAILED` report still carries a previous summary, and the shape in which the API reports the paused state and its resume date — defined by `opex-web-api`'s `insights` design.
-- **Anomaly feedback (in progress):** the shape of feedback (e.g. confirm, dismiss), the questionnaire's questions and answer types, and how `opex-insights-workflow` consumes it.
 - **DMAIC model:** ticket fields, allowed phase transitions, how RCA tickets and action tickets relate, what makes an improvement verified in Control, and whether tickets link to Jira.
 - **Access-request lifecycle:** whether requests carry statuses the administrator can set in the UI, or remain a read-only log.
 - **Sign-in smoke check:** whether deployed environments also need an automated sign-in check, which would require a dedicated named test user.

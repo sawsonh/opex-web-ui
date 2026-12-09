@@ -71,9 +71,9 @@ export interface AreaViewProps {
 }
 
 /** An area or page: loaded lazily, inside a failure boundary, given its tenant and range. */
-// @spec SHELL-COMP-003, SHELL-COMP-004, SHELL-FAIL-001, SHELL-FAIL-002
+// @spec SHELL-COMP-003, SHELL-COMP-004, SHELL-COMP-005, SHELL-FAIL-001, SHELL-FAIL-002
 export function AreaView({ load, tenantId, range }: AreaViewProps) {
-  const { reload } = useShell();
+  const { reload, today } = useShell();
   const viewer = useViewer();
   const signedInEmail = signedInUser(viewer)?.email ?? null;
   const tenantName = useTenantName(tenantId);
@@ -96,6 +96,7 @@ export function AreaView({ load, tenantId, range }: AreaViewProps) {
             tenantName,
             range,
             signedInEmail,
+            today: today(),
             may: (capability) => can(viewer, capability, tenantId ?? undefined),
           }}
         >

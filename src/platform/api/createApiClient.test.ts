@@ -688,3 +688,37 @@ describe('non-JSON error bodies', () => {
     expect((failure as { details: { detail?: string } }).details.detail).toBeUndefined();
   });
 });
+
+// @spec API-ERR-005
+describe('the Problem Details body', () => {
+  it('travels with the error, extension members included', async () => {
+    const problem = {
+      type: 'urn:opex:problem:insights-paused',
+      title: 'Insights are paused.',
+      status: 409,
+      detail: 'Insights are paused until 2027-01-01.',
+      resumesOn: '2027-01-01',
+    };
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, () =>
+        HttpResponse.json(problem, { status: 409 }),
+      ),
+    );
+    await expect(readOverview(client(credentials('signedIn')), TENANT_A)).rejects.toMatchObject({
+      kind: 'conflict',
+      details: { problem },
+    });
+  });
+
+  it('is absent when the body is not a JSON object', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, () =>
+        HttpResponse.json(['not', 'an', 'object'], { status: 409 }),
+      ),
+    );
+    const failure: unknown = await readOverview(client(credentials('signedIn')), TENANT_A).catch(
+      (caught: unknown) => caught,
+    );
+    expect((failure as { details: { problem?: unknown } }).details.problem).toBeUndefined();
+  });
+});
