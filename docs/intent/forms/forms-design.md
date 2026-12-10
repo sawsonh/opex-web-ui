@@ -101,6 +101,7 @@ Business-rule limits (HLD § Business rules) are part of a form's Zod schema, us
 ## Drafts
 
 - While a form is dirty, its values are written to the tab's `sessionStorage`, debounced by 500 ms, under `opex:draft:{userId}:{tenantId | '-'}:{formKey}`. Fields listed in `sensitiveFields`, and any `type="password"` input, are omitted.
+- A form that unmounts with a write pending writes it at once, so a navigation that isn't blocked (a query-string change, such as choosing another record on the same page) never loses the last keystrokes. A draft deleted by a discard, a confirmed leave, or signing out is not written back.
 - On mount, if a draft exists for the same key and differs from `initialValues`, the form restores it and shows "Restored your unsaved changes" with "Discard draft". A draft is untrusted input: only a JSON object is restored, only its top-level keys that `initialValues` has are taken, and omitted fields keep their initial values. Anything else is deleted and ignored.
 - "Discard draft" deletes the draft and resets the form to `initialValues`.
 - When a form's values return to the last confirmed values, its draft is deleted.

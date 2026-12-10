@@ -5,6 +5,7 @@ import {
   MAX_RCA_LENGTH,
   OTHER_CHOICE,
   blankFeedback,
+  feedbackConfirmation,
   feedbackEntries,
 } from './feedback';
 import type { Anomaly } from './report';
@@ -114,5 +115,20 @@ describe('the feedback submission', () => {
     );
     expect(entry).not.toHaveProperty('action');
     expect(entry).toHaveProperty('rca', 'r');
+  });
+});
+
+// @spec INS-FB-005
+describe('the feedback confirmation', () => {
+  it('counts one anomaly in the singular', () => {
+    expect(feedbackConfirmation(1)).toBe(
+      "Submit feedback on 1 anomaly? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts.",
+    );
+  });
+
+  it('counts several anomalies in the plural', () => {
+    expect(feedbackConfirmation(3)).toBe(
+      "Submit feedback on 3 anomalies? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts.",
+    );
   });
 });

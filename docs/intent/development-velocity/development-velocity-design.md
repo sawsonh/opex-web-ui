@@ -43,7 +43,13 @@ The page is Charting's `DimensionPage` with:
 - **Source items:** GitHub repositories, keyed and labeled by their lowercase `owner/name` as the API returns them; table heading "Repository", noun "repository"/"repositories" (so the tenant series reads "All repositories"); default sort PR Cycle Time (mean), descending.
 - **Loaders** bound to the area context's tenant: `loadMetric(metricId, request)` and `loadSourceItems(range)` from the repository port, and `failureOf` = `dataFailureOf`.
 
-Everything else (tiles, panels, comparison, granularity, the empty and failure states) is the kit's behavior.
+- **Area** `development-velocity`, for the kit's "Open RCA ticket" links.
+
+Everything else (tiles, panels, comparison, granularity, the empty and failure states, "Open RCA ticket") is the kit's behavior.
+
+## Metric Catalog Entry
+
+The area descriptor carries the dimension's `ReportingAreaCatalog` entry, so Improvement can name its metrics on tickets: area `development-velocity`, title "Development Velocity", source items at `repositories` labelled "Repository", with "All repositories" for the whole tenant, and the six metrics above, as the page defines them.
 
 ## API Mapping
 
@@ -91,7 +97,6 @@ Until the OAS snapshot exists, the request and response shapes are transcribed f
 
 1. **Per-pull-request view.** Waits for a per-pull-request contract from `opex-aggregator-worker` and an endpoint in `opex-web-api`.
 2. **Medians and percentiles.** Wait for the aggregator to store distributions.
-3. **"Open RCA ticket" from a panel.** Deferred with Charting's `OpenRcaTicket`.
 
 ## References
 

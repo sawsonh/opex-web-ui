@@ -6,9 +6,17 @@ export function draftKey(owner: string, tenantId: TenantId | null, formKey: stri
   return `${DRAFT_KEY_PREFIX}${owner}:${tenantId ?? '-'}:${formKey}`;
 }
 
+let clearings = 0;
+
+/** How many times every draft has been cleared, so a pending write can tell it is stale. */
+export function draftClearings(): number {
+  return clearings;
+}
+
 /** Deletes every form draft in the tab; Auth & Session calls it on sign-out. */
 // @spec FORM-DRAFT-005, FORM-DRAFT-007
 export function clearAllDrafts(storage: Storage): void {
+  clearings += 1;
   try {
     const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
     for (const key of keys) if (key?.startsWith(DRAFT_KEY_PREFIX)) storage.removeItem(key);

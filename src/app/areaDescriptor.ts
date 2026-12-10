@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { Capability } from '../platform/auth/capabilities';
+import type { ReportingAreaCatalog } from '../shared/charting';
 
 export type LazyComponent = () => Promise<{ default: ComponentType }>;
 
@@ -15,6 +16,8 @@ export interface AreaDescriptor {
   readonly capability: Capability;
   readonly availableInDemo: boolean;
   readonly usesDateRange: boolean;
+  /** A reporting dimension's metric catalog entry, for naming its metrics on tickets. */
+  readonly reportingArea?: ReportingAreaCatalog;
   readonly load: LazyComponent;
 }
 

@@ -11,13 +11,14 @@ const SOURCE_ITEMS = {
 } as const;
 
 /** The kit over GitHub repositories, reading the area context's tenant. */
-// @spec DV-PAGE-001, DV-PAGE-002, DV-PAGE-003
+// @spec DV-PAGE-001, DV-PAGE-002, DV-PAGE-003, DV-PAGE-004
 export default function DevelopmentVelocityPage() {
   const { tenantId } = useAreaContext();
   const repository = useDevelopmentVelocityRepository();
   if (tenantId === null) throw new Error('Development Velocity is shown only for a tenant.');
   return (
     <DimensionPage
+      area="development-velocity"
       title="Development Velocity"
       metrics={DEVELOPMENT_VELOCITY_METRICS}
       sourceItems={SOURCE_ITEMS}

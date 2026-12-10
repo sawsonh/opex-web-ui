@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '../../test/memoryStorage';
+import { clearAllDrafts } from './drafts';
 import { BLANK, renderForm } from '../../test/renderForm';
 
 const TENANT = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -162,6 +163,45 @@ describe('deleting a draft', () => {
 
     expect(storage.getItem(KEY)).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(storage.getItem(KEY)).toBeNull();
+  });
+});
+
+// @spec FORM-DRAFT-009
+describe('a form that unmounts with a draft pending', () => {
+  it('writes the draft at once', async () => {
+    const { user, storage, unmount } = renderForm({ tenantId: TENANT });
+    await user.type(screen.getByLabelText('Name'), 'Payments');
+    expect(storedDraft(storage)).toBeNull();
+
+    unmount();
+
+    expect(storedDraft(storage)).toMatchObject({ name: 'Payments' });
+  });
+
+  it('writes nothing after the shell discards unsaved changes', async () => {
+    const { user, storage, unsavedChanges, unmount } = renderForm({ tenantId: TENANT });
+    await user.type(screen.getByLabelText('Name'), 'Payments');
+
+    unsavedChanges.discardAll();
+    unmount();
+
+    expect(storage.getItem(KEY)).toBeNull();
+  });
+
+  it('writes nothing after signing out clears every draft', async () => {
+    const { user, storage, unmount } = renderForm({ tenantId: TENANT });
+    await user.type(screen.getByLabelText('Name'), 'Payments');
+
+    clearAllDrafts(storage);
+    unmount();
+
+    expect(storage.getItem(KEY)).toBeNull();
+  });
+
+  it('writes nothing for a clean form', () => {
+    const { storage, unmount } = renderForm({ tenantId: TENANT });
+    unmount();
     expect(storage.getItem(KEY)).toBeNull();
   });
 });

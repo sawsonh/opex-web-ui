@@ -12,6 +12,7 @@ Design: `development-velocity-design.md`
 - [x] **DV-PAGE-001**: The Development Velocity page shall be Charting's `DimensionPage` titled "Development Velocity", with GitHub repositories as its source items, keyed and labeled by the `owner/name` the API returns, under the heading "Repository".
 - [x] **DV-PAGE-002**: The Development Velocity source-item table shall be initially sorted by PR Cycle Time (mean), descending.
 - [x] **DV-PAGE-003**: The Development Velocity page shall load its metrics and repositories for the area context's tenant.
+- [x] **DV-PAGE-004**: The Development Velocity page shall give the kit `development-velocity` as its area, so its panels' "Open RCA ticket" links name that dimension.
 
 ## API mapping
 
@@ -24,3 +25,4 @@ Design: `development-velocity-design.md`
 
 - [x] **DV-REG-001**: The Development Velocity area descriptor shall have id `development-velocity`, label "Development Velocity", group `dimensions`, scope `tenant`, path `development-velocity`, capability `viewReporting`, `availableInDemo: true`, and `usesDateRange: true`.
 - [x] **DV-REG-002**: The API client's `DEMO_READ_ROUTES` shall list the six Development Velocity metric routes and its `repositories` route.
+- [x] **DV-REG-003**: The Development Velocity area descriptor shall carry a `reportingArea` catalog entry with area `development-velocity`, title "Development Velocity", source items at `repositories` labelled "Repository" with "All repositories" for the whole tenant, and the dimension's metric definitions.

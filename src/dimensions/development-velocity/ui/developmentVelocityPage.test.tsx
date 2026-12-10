@@ -160,6 +160,24 @@ describe('the Development Velocity page', () => {
   });
 });
 
+// @spec DV-PAGE-004
+describe('the page’s ticket links', () => {
+  it('name the Development Velocity dimension', async () => {
+    renderShell({
+      path: `/t/${TENANT_A}/development-velocity?range=last-7-days`,
+      user: editor(),
+      today: '2026-08-22',
+      areas: [DEVELOPMENT_VELOCITY_AREA],
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Open RCA ticket for PR Cycle Time (mean)' }),
+    ).toHaveAttribute(
+      'href',
+      `/t/${TENANT_A}/improvement?new=&area=development-velocity&metric=pr-cycle-time`,
+    );
+  });
+});
+
 // @spec DV-PAGE-003
 describe('the page’s reads', () => {
   it('are for the active tenant, one per metric and one for the repositories', async () => {

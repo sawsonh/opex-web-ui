@@ -72,9 +72,12 @@ function ErrorSummary<Values extends FieldValues>({
 // @spec FORM-DRAFT-003
 export function Form<Values extends FieldValues>({
   form,
+  label,
   children,
 }: {
   readonly form: ConfirmedForm<Values>;
+  /** The form's accessible name, when a page holds several forms. */
+  readonly label?: string;
   readonly children: ReactNode;
 }) {
   const { attachForm } = form;
@@ -85,7 +88,7 @@ export function Form<Values extends FieldValues>({
     [attachForm],
   );
   return (
-    <form ref={attach} noValidate onSubmit={form.onSubmit}>
+    <form ref={attach} noValidate onSubmit={form.onSubmit} aria-label={label}>
       {form.draftRestored && (
         <p>
           Restored your unsaved changes{' '}

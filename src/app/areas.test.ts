@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { moduleImports } from '../test/moduleImports';
+import { DEVELOPMENT_VELOCITY_METRICS } from '../dimensions/development-velocity/domain/metrics';
 import { AREAS, PAGES } from './areas';
 
 const AREA_MODULES =
@@ -131,5 +132,40 @@ describe('the Insights entry', () => {
   it('loads lazily', () => {
     expect(moduleImports('src/insights/index.ts')).toEqual(['./ui/InsightsPage']);
     expect(readFileSync('src/insights/index.ts', 'utf8')).not.toMatch(/^import /m);
+  });
+});
+
+// @spec DMAIC-AREA-001
+describe('the Improvement entry', () => {
+  it('is registered for a tenant, after Insights, outside the demo, without the date range', () => {
+    const ids = AREAS.map((area) => area.id);
+    expect(ids.indexOf('improvement')).toBe(ids.indexOf('insights') + 1);
+    expect(AREAS.find((area) => area.id === 'improvement')).toMatchObject({
+      label: 'Improvement',
+      group: 'improvement',
+      scope: 'tenant',
+      path: 'improvement',
+      capability: 'viewImprovement',
+      availableInDemo: false,
+      usesDateRange: false,
+    });
+  });
+
+  it('loads lazily', () => {
+    expect(moduleImports('src/improvement/index.ts')).toEqual(['./ui/ImprovementPage']);
+    expect(readFileSync('src/improvement/index.ts', 'utf8')).not.toMatch(/^import /m);
+  });
+});
+
+// @spec DV-REG-003
+describe('the Development Velocity catalog entry', () => {
+  it('names the dimension, its repositories, and the metrics its page uses', () => {
+    const entry = AREAS.find((area) => area.id === 'development-velocity')?.reportingArea;
+    expect(entry).toEqual({
+      area: 'development-velocity',
+      title: 'Development Velocity',
+      sourceItems: { path: 'repositories', label: 'Repository', all: 'All repositories' },
+      metrics: DEVELOPMENT_VELOCITY_METRICS,
+    });
   });
 });

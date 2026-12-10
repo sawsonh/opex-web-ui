@@ -38,7 +38,7 @@ const PAUSED_PROBLEM = {
 };
 const CONFLICT = { type: 'urn:opex:problem:conflict', title: 'Conflict', status: 409 };
 const FEEDBACK_QUESTION =
-  "Submit feedback on 1 anomalies? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts.";
+  "Submit feedback on 1 anomaly? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts.";
 
 const OLDER: ReportDto = reportDto({
   id: OLDER_ID,

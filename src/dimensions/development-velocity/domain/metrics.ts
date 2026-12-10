@@ -1,4 +1,4 @@
-import type { DimensionMetric } from '../../../shared/charting';
+import type { DimensionMetric, ReportingAreaCatalog } from '../../../shared/charting';
 
 export type DevelopmentVelocityMetricId =
   | 'pr-cycle-time'
@@ -82,3 +82,12 @@ export const DEVELOPMENT_VELOCITY_METRICS: readonly DevelopmentVelocityMetric[] 
 export function developmentVelocityMetric(id: string): DevelopmentVelocityMetric | undefined {
   return DEVELOPMENT_VELOCITY_METRICS.find((metric) => metric.id === id);
 }
+
+/** The dimension as Improvement names its metrics on tickets. */
+// @spec DV-REG-003
+export const DEVELOPMENT_VELOCITY_CATALOG: ReportingAreaCatalog = {
+  area: 'development-velocity',
+  title: 'Development Velocity',
+  sourceItems: { path: 'repositories', label: 'Repository', all: 'All repositories' },
+  metrics: DEVELOPMENT_VELOCITY_METRICS,
+};

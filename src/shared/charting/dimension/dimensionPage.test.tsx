@@ -519,3 +519,31 @@ describe('a source-item list that fails to load', () => {
     });
   });
 });
+
+// @spec CHART-KIT-010
+describe('opening an RCA ticket from a panel', () => {
+  it('links each panel to a new ticket on its metric for the whole tenant', async () => {
+    const shell = openPage('range=last-7-days&compare=acme%2Fapi');
+    const panel = await screen.findByRole('region', { name: 'PR Cycle Time' });
+    const link = within(panel).getByRole('link', { name: 'Open RCA ticket for PR Cycle Time' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/t/${TENANT_A}/improvement?new=&area=code-quality&metric=pr-cycle-time`,
+    );
+    expect(screen.getByRole('link', { name: 'Open RCA ticket for PR Complexity' })).toHaveAttribute(
+      'href',
+      `/t/${TENANT_A}/improvement?new=&area=code-quality&metric=pr-complexity`,
+    );
+    expect(search(shell).get('compare')).toBe('acme/api');
+  });
+
+  it('offers no link to someone who may not write tickets', async () => {
+    const fixture = dimensionFixture();
+    renderShell({
+      path: `/demo/${DEMO_D}/code-quality`,
+      areas: testAreas({ 'code-quality': fixture.Page }),
+    });
+    await screen.findByRole('region', { name: 'PR Cycle Time' });
+    expect(screen.queryByRole('link', { name: /Open RCA ticket/ })).toBeNull();
+  });
+});

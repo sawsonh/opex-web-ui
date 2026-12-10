@@ -9,6 +9,7 @@ Design: `app-shell-design.md`
 - [x] **SHELL-COMP-003**: The App Shell shall load each area's component lazily, on first navigation to that area.
 - [x] **SHELL-COMP-004**: The App Shell shall render every area and page inside an area context giving its active tenant or `null`, the active tenant's display name or `null`, its resolved date range or `null`, the signed-in user's email or `null`, and a `may(capability)` check answering `can(user, capability, activeTenant)`.
 - [x] **SHELL-COMP-005**: The area context shall give today's date in the user's local time zone, from the App Shell's clock.
+- [x] **SHELL-COMP-006**: The App Shell shall provide, around every area and page, a metric catalog holding the `reportingArea` entry of each registered area descriptor that has one, in registry order.
 
 ## Routes
 

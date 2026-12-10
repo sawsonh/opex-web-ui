@@ -1,11 +1,15 @@
 import { loadAccessRequestsList, loadRequestAccessPage } from '../access-requests';
 import { loadSettingsPage, loadTenantsPage } from '../administration';
-import { loadDevelopmentVelocityPage } from '../dimensions/development-velocity';
+import {
+  DEVELOPMENT_VELOCITY_CATALOG,
+  loadDevelopmentVelocityPage,
+} from '../dimensions/development-velocity';
+import { loadImprovementPage } from '../improvement';
 import { loadInsightsPage } from '../insights';
 import type { AreaDescriptor, PageDescriptor } from './areaDescriptor';
 import { SIGN_IN_PAGES } from './sign-in/signInPages';
 
-// @spec DV-REG-001
+// @spec DV-REG-001, DV-REG-003
 export const DEVELOPMENT_VELOCITY_AREA: AreaDescriptor = {
   id: 'development-velocity',
   group: 'dimensions',
@@ -15,6 +19,7 @@ export const DEVELOPMENT_VELOCITY_AREA: AreaDescriptor = {
   capability: 'viewReporting',
   availableInDemo: true,
   usesDateRange: true,
+  reportingArea: DEVELOPMENT_VELOCITY_CATALOG,
   load: loadDevelopmentVelocityPage,
 };
 
@@ -29,6 +34,19 @@ export const INSIGHTS_AREA: AreaDescriptor = {
   availableInDemo: true,
   usesDateRange: false,
   load: loadInsightsPage,
+};
+
+// @spec DMAIC-AREA-001
+export const IMPROVEMENT_AREA: AreaDescriptor = {
+  id: 'improvement',
+  group: 'improvement',
+  label: 'Improvement',
+  scope: 'tenant',
+  path: 'improvement',
+  capability: 'viewImprovement',
+  availableInDemo: false,
+  usesDateRange: false,
+  load: loadImprovementPage,
 };
 
 // @spec ADMIN-SET-001
@@ -82,6 +100,7 @@ export const REQUEST_ACCESS_PAGE: PageDescriptor = {
 export const AREAS: readonly AreaDescriptor[] = [
   DEVELOPMENT_VELOCITY_AREA,
   INSIGHTS_AREA,
+  IMPROVEMENT_AREA,
   SETTINGS_AREA,
   TENANTS_AREA,
   ACCESS_REQUESTS_AREA,

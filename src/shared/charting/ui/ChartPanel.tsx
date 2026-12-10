@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { DataFailure, type DataFailureState } from '../../ui/DataFailure';
 import { formatCalendarDate, formatInstant } from '../../ui/formatDate';
 import { hasData, hasPartial, periodsWithoutData, type ChartSpec } from '../model/chartSpec';
@@ -21,6 +21,8 @@ export interface ChartPanelProps {
   readonly title: string;
   readonly state: ChartPanelState;
   readonly colorOf: ColorOf;
+  /** A link or control shown beside the panel's heading. */
+  readonly action?: ReactNode;
 }
 
 /** The chart's height, which the loading skeleton keeps. */
@@ -30,11 +32,12 @@ const chartSize = { height: `${String(CHART_HEIGHT)}px` };
 
 /** One chart with its heading, states, notes, footers, and table. */
 // @spec CHART-PANEL-001, CHART-PANEL-002
-export function ChartPanel({ title, state, colorOf }: ChartPanelProps) {
+export function ChartPanel({ title, state, colorOf, action }: ChartPanelProps) {
   const headingId = useId();
   return (
     <section className="chart-panel" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
+      {action}
       {state.status === 'loading' && (
         <div
           role="status"

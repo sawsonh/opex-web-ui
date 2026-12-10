@@ -129,6 +129,25 @@ type MetricSummary = {
 };
 ```
 
+### Metric catalog
+
+Improvement names a ticket's metric by a dimension's route segment and metric id, and shows its label and values the way the dimension does. Each dimension describes itself once for that purpose:
+
+```ts
+type ReportingAreaCatalog = {
+  area: string;                         // the dimension's route segment, e.g. 'development-velocity'
+  title: string;                        // 'Development Velocity'
+  sourceItems: {
+    path: string;                       // its source-item route, e.g. 'repositories'
+    label: string;                      // 'Repository'
+    all: string;                        // 'All repositories': the whole tenant
+  };
+  metrics: readonly DimensionMetric[];  // the same definitions its page uses
+};
+```
+
+`MetricCatalogProvider` and `useMetricCatalog()` carry the list, which the App Shell builds from the area descriptors. `formatValue` and `formatChange` are exported, so values shown outside a chart read the same as on one.
+
 | Part | Behavior |
 |---|---|
 | `DimensionPage` | Title line (dimension · tenant · resolved date range), granularity control, tiles, panels, source-item table, in that order |
@@ -137,7 +156,7 @@ type MetricSummary = {
 | Comparison | Checking a row in `SourceItemTable` adds that item's series to every panel beside the tenant series; unchecking removes it. Tiles always show tenant-level values. Up to 5 items at once; at 5, unchecked rows are disabled with the reason. Selection is in the query string (`compare=`), so it is shareable; it is cleared on tenant switch and when moving to another dimension page. In a link, items the source-item list does not contain are dropped and only the first 5 are kept, and the URL is corrected without a message. |
 | `GranularityControl` | Day, week, or month. With none chosen, the page asks the API without one and shows the granularity the API used. A choice is kept in the query string (`granularity=`) and kept when moving between dimension pages and tenants. An unknown value in a link is dropped and the URL corrected without a message. |
 | `NoSourceItems` | When the source-item list is empty: "No {source items} are configured for this tenant", with a link to tenant configuration for users with `editTenantConfiguration` |
-| `OpenRcaTicket` | Panel-menu action shown only when `can(user, 'writeImprovementTickets', tenant)`; navigates to the Improvement area's new-ticket route with a `MetricRef` |
+| `OpenRcaTicket` | A link "Open RCA ticket" in each chart panel's header, named "Open RCA ticket for {metric label}", shown only when the area context's `may('writeImprovementTickets')` holds. It goes to `newRcaTicketLink({ area, metric })` from `shared/ui/areaLinks`: Improvement's new-ticket form with that metric for the whole tenant. `area` is the dimension's route segment, a `DimensionPage` prop. |
 
 Changing the comparison or the granularity replaces the current browser history entry rather than adding one, so Back returns to the previous page or date range.
 

@@ -15,6 +15,7 @@ import {
 } from '../../shared/forms';
 import { InsightsPaused } from '../application/insightsRepository';
 import {
+  feedbackConfirmation,
   MAX_ACTION_TITLE_LENGTH,
   MAX_OTHER_ANSWER_LENGTH,
   MAX_RCA_LENGTH,
@@ -330,7 +331,7 @@ export function useConfirmedSubmission(form: FeedbackForm, anomalyCount: number)
   };
   const dialog = confirming ? (
     <ConfirmDialog
-      title={`Submit feedback on ${String(anomalyCount)} anomalies? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts.`}
+      title={feedbackConfirmation(anomalyCount)}
       cancelLabel="Cancel"
       confirmLabel="Submit"
       onCancel={() => {

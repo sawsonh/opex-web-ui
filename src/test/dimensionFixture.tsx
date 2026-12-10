@@ -115,6 +115,7 @@ export function dimensionFixture(options: DimensionFixtureOptions = {}) {
   function Page() {
     return (
       <DimensionPage
+        area="code-quality"
         title="Code Quality"
         metrics={METRICS}
         sourceItems={{

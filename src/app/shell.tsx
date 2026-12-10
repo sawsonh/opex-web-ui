@@ -12,6 +12,7 @@ import {
   TenantRoute,
 } from './routes/routeElements';
 import { ShellContext } from './shellContext';
+import { MetricCatalogProvider, type ReportingAreaCatalog } from '../shared/charting';
 import type { DemoTenant } from '../platform/api/createApiClient';
 import type { TabSession } from '../platform/auth/tabSession';
 import type { ProfileConfig } from '../platform/config/profileConfig';
@@ -54,6 +55,10 @@ export interface ShellDependencies {
 /** Every route, built from the area and page descriptors it is given and nothing else. */
 // @spec SHELL-COMP-002
 export function shellRoutes(dependencies: ShellDependencies): RouteObject[] {
+  // @spec SHELL-COMP-006
+  const catalog: readonly ReportingAreaCatalog[] = dependencies.areas.flatMap((area) =>
+    area.reportingArea === undefined ? [] : [area.reportingArea],
+  );
   const areaChildren: RouteObject[] = [
     { index: true, element: <FirstArea /> },
     { path: ':area', element: <TenantAreaRoute /> },
@@ -62,7 +67,9 @@ export function shellRoutes(dependencies: ShellDependencies): RouteObject[] {
     {
       element: (
         <ShellContext value={dependencies}>
-          <Layout />
+          <MetricCatalogProvider value={catalog}>
+            <Layout />
+          </MetricCatalogProvider>
         </ShellContext>
       ),
       children: [

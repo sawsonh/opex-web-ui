@@ -53,7 +53,7 @@ The page is built from Charting's dimension page kit: `MetricTiles` (all five me
 - its metric definitions (the table above, as `DimensionMetric`s);
 - the source-item table's default sort: Bugs descending;
 - the severity breakdown panels for Bugs and Vulnerabilities when the API provides them;
-- the `MetricRef` for "Open RCA ticket": metric id, tenant, date range, and optionally the project and point.
+- its route segment, `code-quality`, for the kit's "Open RCA ticket" links, and its `ReportingAreaCatalog` entry on its area descriptor.
 
 ## Layers
 

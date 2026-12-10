@@ -36,6 +36,7 @@ type AreaDescriptor = {
   capability: Capability;            // gates nav and route
   availableInDemo: boolean;
   usesDateRange: boolean;
+  reportingArea?: ReportingAreaCatalog;  // reporting dimensions: their metric catalog entry
   load: () => Promise<{ default: ComponentType }>;  // lazy
 };
 ```
@@ -45,6 +46,8 @@ The registry is one list in `src/app/areas.ts`. Adding a dimension adds a module
 The shell reads tenants through a `TenantDirectory` port: `allTenants()` (the administrator's tenant list) and `tenant(tenantId)` (one tenant's details), each yielding `{ tenantId, name, type }`. Its adapter calls `GET /v1/tenants` and `GET /v1/tenants/{tenantId}`, which serve a tenant as `{ id, name, type, created }`. `GET /v1/tenants` is paged; the adapter asks for 100 tenants a page and follows `nextCursor` until it is `null`, so the administrator's list holds every tenant in the API's order (by name, then id). The administrator's tenant list is held in the query cache under one key, which Tenant Administration invalidates after creating a tenant.
 
 Every area and page renders inside an area context, read with `useAreaContext()` from `shared/ui`: the active tenant (or `null`) and its display name (its name from the API, or its id until the name has loaded or if it fails to load), the resolved date range (or `null` when the area does not use one), the signed-in user's email (or `null` in `none` and `demo`), today's date in the user's local time zone (from the shell's clock, so tests can fix it), and `may(capability)`, which answers `can(user, capability, activeTenant)`. Areas use these to show or hide things without importing the shell or Auth & Session; the `Capability` vocabulary lives in `shared/domain` for this reason.
+
+The shell provides the metric catalog (`MetricCatalogProvider` from Charting) around every route: the `reportingArea` entries of the registered areas, in registry order. Improvement reads it to name and choose a ticket's metric without importing any dimension. A dimension's catalog entry is plain data, so carrying it on the descriptor doesn't load the dimension's page.
 
 The shell provides Forms' environment (`FormsProvider`: save-failure mapping, draft owner, draft storage, and the unsaved-changes registry) around every route, owns the router's one unsaved-changes blocker, and lets navigation requested by Auth & Session through it (see Forms).
 

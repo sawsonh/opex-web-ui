@@ -49,3 +49,4 @@ Design: `forms-design.md`
 - [x] **FORM-DRAFT-005**: The forms module shall provide `clearAllDrafts()`, which deletes every form draft in the tab.
 - [x] **FORM-DRAFT-006**: While the session is `none` or `demo`, forms shall write no drafts, and the public access-request form shall write no draft in any session state.
 - [x] **FORM-DRAFT-007**: If `sessionStorage` is unavailable or full, then forms shall stop writing drafts and continue to work without error.
+- [x] **FORM-DRAFT-009**: When a dirty form unmounts while its debounced draft write is pending, the form shall write the draft at once, unless its draft was deleted since the last change (by a discard, a confirmed leave, or signing out) or the session is no longer `signedIn`.

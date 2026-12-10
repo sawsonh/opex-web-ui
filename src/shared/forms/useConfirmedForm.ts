@@ -12,7 +12,7 @@ import {
 } from 'react-hook-form';
 import type { ZodType } from 'zod';
 import { useAreaContext } from '../ui/areaContext';
-import { draftKey, draftStore } from './drafts';
+import { draftClearings, draftKey, draftStore } from './drafts';
 import { draftOf, sameValues, valuesFromDraft } from './draftValues';
 import { useFormsEnvironment } from './formsEnvironment';
 import type { SaveFailure } from './saveFailure';
@@ -90,7 +90,13 @@ export function useConfirmedForm<Values extends FieldValues, Saved>(
   const keepsDrafts = options.keepsDrafts !== false;
   const owner = keepsDrafts ? environment.draftOwner : null;
   const key = owner === null ? null : draftKey(owner, tenantId, formKey);
+  // The draft write waiting for its delay; deleting the draft cancels it.
+  const pendingDraft = useRef<(() => void) | null>(null);
   const drafts = useMemo(() => draftStore(environment.storage, key), [environment.storage, key]);
+  const removeDraft = useCallback(() => {
+    pendingDraft.current = null;
+    drafts.remove();
+  }, [drafts]);
   const sensitive = useMemo(
     () => new Set<string>(options.sensitiveFields ?? []),
     [options.sensitiveFields],
@@ -150,27 +156,41 @@ export function useConfirmedForm<Values extends FieldValues, Saved>(
       confirmedRef.current = next;
       setConfirmed(next);
       methods.reset(next);
-      drafts.remove();
+      removeDraft();
       setDraftRestored(false);
     },
-    [methods, drafts],
+    [methods, removeDraft],
   );
 
   // Drafts follow the values: written 500 ms after a change while dirty, deleted when clean.
   useEffect(() => {
     if (key === null) return undefined;
     if (!dirty) {
-      drafts.remove();
+      removeDraft();
       return undefined;
     }
-    const timer = setTimeout(() => {
-      const omitted = new Set([...sensitive, ...passwordFieldNames(formNode.current)]);
-      drafts.write(JSON.stringify(draftOf(methods.getValues(), omitted)));
-    }, DRAFT_DELAY_MS);
+    const omitted = new Set([...sensitive, ...passwordFieldNames(formNode.current)]);
+    const draft = JSON.stringify(draftOf(methods.getValues(), omitted));
+    const clearingsNow = draftClearings();
+    const write = () => {
+      pendingDraft.current = null;
+      if (draftClearings() === clearingsNow) drafts.write(draft);
+    };
+    pendingDraft.current = write;
+    const timer = setTimeout(write, DRAFT_DELAY_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [key, dirty, values, drafts, sensitive, methods]);
+  }, [key, dirty, values, drafts, removeDraft, sensitive, methods]);
+
+  // A form that unmounts with a write pending writes it at once.
+  // @spec FORM-DRAFT-009
+  useEffect(
+    () => () => {
+      pendingDraft.current?.();
+    },
+    [],
+  );
 
   // The browser's own leave-page prompt, while dirty.
   useEffect(() => {
@@ -190,12 +210,12 @@ export function useConfirmedForm<Values extends FieldValues, Saved>(
       environment.unsavedChanges.register({
         isDirty,
         discard: () => {
-          drafts.remove();
+          removeDraft();
           methods.reset(confirmedRef.current);
           setDraftRestored(false);
         },
       }),
-    [environment.unsavedChanges, isDirty, drafts, methods],
+    [environment.unsavedChanges, isDirty, removeDraft, methods],
   );
 
   useEffect(() => {
@@ -307,7 +327,7 @@ export function useConfirmedForm<Values extends FieldValues, Saved>(
     },
     draftRestored,
     discardDraft: () => {
-      drafts.remove();
+      removeDraft();
       methods.reset(confirmedRef.current);
       setDraftRestored(false);
     },

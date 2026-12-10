@@ -56,3 +56,9 @@ export function feedbackEntries(
     };
   });
 }
+
+// @spec INS-FB-005
+export function feedbackConfirmation(anomalyCount: number): string {
+  const counted = anomalyCount === 1 ? '1 anomaly' : `${String(anomalyCount)} anomalies`;
+  return `Submit feedback on ${counted}? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts.`;
+}

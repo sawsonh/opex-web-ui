@@ -63,7 +63,7 @@ The `opex-web-api` OpenAPI Specification is the source of truth for every reques
 - Missing, partial, or stale data is always visibly labeled as such.
 - Users who belong to several tenants can switch between them without signing in again.
 - Editors can view and change which source-system items are collected for their tenants without engineering help.
-- Editors can open an RCA ticket or action ticket from the metric or anomaly that prompted it, move it through the DMAIC phases, and see in the Control phase whether the metric improved.
+- Editors can open an RCA ticket from the metric that prompted it, or find the one their anomaly feedback opened, add action tickets to it, move it through the DMAIC phases, and see in the Control phase whether the metric improved, with the numbers behind that outcome.
 - Editors (for their tenants) and the administrator (for any tenant) can request an insights run and, when the budget guard has paused insights, see that they are paused until the first of next month rather than a generic error.
 - A write is shown as saved only after `opex-web-api` confirms it; a failed write keeps the user's input and says why it failed.
 - A new metric, dimension, or area can be added without modifying other modules.
@@ -302,6 +302,16 @@ sequenceDiagram
 - **Anomaly feedback** is one submission per report, covering every flagged anomaly: a verdict (legitimate issue or false flag), an answer to each of the anomaly's questions (one of its choices, or "Other" with free text), and, for a legitimate issue, an RCA write-up and an optional action item. The API opens an RCA ticket, and an action ticket when an action item is given, for each legitimate issue, and starts publishing. Feedback cannot be changed once submitted.
 - When the API reports insights as paused by the monthly budget guard — from the guard's status or from a refused run — the insights area shows users who can request runs that insights are paused until the first of next month, with the resume date the API reports, in place of a generic error. Other areas keep working.
 
+### Improvement tickets (DMAIC)
+
+- An **RCA ticket** is one improvement effort against one metric: a title, the problem, the metric (a reporting dimension's metric, for the whole tenant or one source item) and the direction that counts as better, a baseline period, the root-cause write-up, and a control period. An **action ticket** is one corrective action belonging to an RCA ticket: a title, a description, and open or done. An action ticket never exists without its RCA ticket.
+- The RCA ticket carries the DMAIC phase. It moves forward one phase at a time, and back to any earlier phase. Each forward move needs what the next phase works on: Measure needs the metric and its direction, Analyze needs the baseline, Improve needs the root cause. The API enforces these gates; the UI shows which fields a move still needs.
+- An RCA ticket is opened from a reporting dimension's chart, from the Improvement area itself, or by anomaly feedback for each legitimate issue. A ticket opened by feedback keeps the anomaly it came from and has no metric until an editor chooses one.
+- Closing a ticket (for example, an abandoned effort) is separate from its phase; a closed ticket and its actions can't be changed until it is reopened. Tickets are never deleted.
+- In Control, `opex-web-api` reports whether the improvement is verified, comparing the metric over the baseline and control periods. The UI shows the outcome — not started, pending (the control period is not fully collected), no data, verified, or not verified — with the baseline value, control value, and change the API computed. Nobody marks a ticket verified by hand.
+- Every ticket write carries the version the user read; when someone else changed the ticket in between, the API refuses it and the UI says so and shows the current ticket.
+- Tickets have no Jira link.
+
 ### Writes
 
 ```mermaid
@@ -337,7 +347,9 @@ Limits that `opex-web-api` enforces and the UI also enforces, so a user learns o
 | Source-system items collected per source system per tenant (GitHub repos, SonarQube projects, Jira projects, PagerDuty services, …) | 10 | Tenant administration |
 | RCA write-up length | 4,000 characters | Insights, Improvement (DMAIC) |
 | Free-text answer length in the anomaly feedback questionnaire | 1,000 characters | Insights |
-| Action item title length | 200 characters | Insights, Improvement (DMAIC) |
+| Action item, RCA ticket, and action ticket title length | 200 characters | Insights, Improvement (DMAIC) |
+| Problem statement and action ticket description length | 4,000 characters | Improvement (DMAIC) |
+| Baseline and control period length | At most 366 days, counting both ends | Improvement (DMAIC) |
 | Report period length for an insights run request | At most 60 days, counting both ends (end − start ≤ 59 days) | Insights |
 
 - Each limit is a named constant in its area's `domain` layer, equal to the value in the OAS schema; a mismatch is a defect in the UI.
@@ -524,7 +536,6 @@ Pull requests share one QA environment. A newer QA workflow run cancels any in-p
 - **Token lifetimes:** access-token and refresh-token validity for each pool's app client.
 - **Tenant endpoints:** the paths of the administrator's tenant list (id, name, type) and tenant creation, and an endpoint through which members read their own tenants' names and types — tenant groups carry only ids.
 - **Tenant configuration concurrency:** whether the API detects conflicting edits (e.g. a version or ETag) so that two editors cannot silently overwrite each other, and when a saved change takes effect in collection.
-- **DMAIC model:** ticket fields, allowed phase transitions, how RCA tickets and action tickets relate, what makes an improvement verified in Control, and whether tickets link to Jira.
 - **Access-request lifecycle:** whether requests carry statuses the administrator can set in the UI, or remain a read-only log.
 - **Sign-in smoke check:** whether deployed environments also need an automated sign-in check, which would require a dedicated named test user.
 - **Obligations on `opex-web-api`:** an anonymous listing of demo tenants, and anonymous `GET`s of reporting data and insights for demo tenants only; the administrator's tenant list (id, name, type) and tenant creation returning the new tenant's id; each tenant's name and type, readable by its members; checking that each tenant-configuration item exists in its source system before storing it; insights run requests by editors for their tenants and by the administrator for any tenant, and the paused state; anomaly feedback and improvement tickets with their owned collections, recording the author on each record; and `LOCAL` development identities usable by the UI.

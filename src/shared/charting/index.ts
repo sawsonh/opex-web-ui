@@ -11,3 +11,5 @@ export type {
   SourceItemData,
 } from './dimension/dimensionData';
 export { DimensionPage, type DimensionPageProps } from './dimension/DimensionPage';
+export { MetricCatalogProvider, useMetricCatalog, type ReportingAreaCatalog } from './catalog';
+export { formatChange, formatValue } from './model/format';

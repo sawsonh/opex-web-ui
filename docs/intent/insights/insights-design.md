@@ -124,7 +124,7 @@ The suggestions are copied only when the user asks, so the write-up is the team'
 Submitting:
 
 1. Client validation; the first invalid field takes focus.
-2. A confirmation: "Submit feedback on {n} anomalies? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts." For a report with no anomalies, the form is only a "Publish report" button with "No anomalies were flagged. Publishing writes the executive summaries." and no confirmation.
+2. A confirmation: "Submit feedback on {n} anomalies? It can't be changed afterwards. An RCA ticket is opened for each legitimate issue, and publishing starts." ("1 anomaly" when there is one.) For a report with no anomalies, the form is only a "Publish report" button with "No anomalies were flagged. Publishing writes the executive summaries." and no confirmation.
 3. `POST …/insights/reports/{reportId}/feedback` with one entry per anomaly: `anomalyId`, `verdict`, `answers` (`questionId` with `choiceId` or `otherText`), and, for `LEGITIMATE`, `rca` and, when given, `action: { title }`. Text is sent as typed, trimmed of surrounding whitespace.
 4. On `200`, the page shows the report as returned (`PUBLISHING`), clears the draft, and states "Feedback submitted. Publishing has started."
 

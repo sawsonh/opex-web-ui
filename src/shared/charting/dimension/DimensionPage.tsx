@@ -8,6 +8,7 @@ import { TENANT_SERIES_ID, type ChartSpec } from '../model/chartSpec';
 import { createColorAssigner } from '../model/colors';
 import { periodName, type SampleNoun } from '../model/format';
 import { ChartPanel, type ChartPanelState } from '../ui/ChartPanel';
+import { OpenRcaTicket } from './OpenRcaTicket';
 import type {
   DimensionMetric,
   Granularity,
@@ -23,6 +24,8 @@ import { NoSourceItems } from './NoSourceItems';
 import { SourceItemTable } from './SourceItemTable';
 
 export interface DimensionPageProps {
+  /** The dimension's route segment, e.g. `development-velocity`, for links to its metrics. */
+  readonly area: string;
   /** The dimension's name, e.g. "Development Velocity". */
   readonly title: string;
   readonly metrics: readonly DimensionMetric[];
@@ -61,6 +64,7 @@ function specOf(metric: DimensionMetric, data: MetricData, noun: SampleNoun): Ch
 /** A reporting dimension's page, built from the kit; see the Charting design. */
 // @spec CHART-KIT-001, CHART-KIT-011, CHART-KIT-012, CHART-KIT-014, CHART-KIT-015, CHART-KIT-016, CHART-KIT-017
 export function DimensionPage({
+  area,
   title,
   metrics,
   sourceItems,
@@ -171,6 +175,11 @@ export function DimensionPage({
           title={metric.label}
           state={panelState(index)}
           colorOf={colorOf}
+          action={
+            may('writeImprovementTickets') ? (
+              <OpenRcaTicket area={area} metricId={metric.id} label={metric.label} />
+            ) : undefined
+          }
         />
       ))}
       {list.data !== undefined ? (

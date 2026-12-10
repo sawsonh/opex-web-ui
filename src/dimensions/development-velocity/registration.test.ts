@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_READ_ROUTES } from '../../platform/api/routes';
 import { moduleImports } from '../../test/moduleImports';
 
-// @spec DV-REG-001
+// @spec DV-REG-001, DV-REG-003
 describe('the Development Velocity entry point', () => {
-  it('loads lazily, with nothing imported up front', () => {
+  it('loads the page lazily, with only its catalog entry up front', () => {
     const entry = 'src/dimensions/development-velocity/index.ts';
-    expect(moduleImports(entry)).toEqual(['./ui/DevelopmentVelocityPage']);
+    expect(moduleImports(entry).sort()).toEqual([
+      './domain/metrics',
+      './ui/DevelopmentVelocityPage',
+    ]);
     expect(readFileSync(entry, 'utf8')).not.toMatch(/^import /m);
   });
 });

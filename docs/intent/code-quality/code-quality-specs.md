@@ -15,7 +15,7 @@ Design: `code-quality-design.md`
 - [ ] **CQ-PAGE-002**: The Code Quality source-item table shall list SonarQube projects, initially sorted by Bugs, descending.
 - [ ] **CQ-PAGE-003**: When a SonarQube project is in the API's results but has no data in the range, the Code Quality source-item table shall list it with "No data".
 - [ ] **CQ-PAGE-004**: When the tenant's configuration collects no SonarQube projects, the Code Quality page shall show "No SonarQube projects are configured for this tenant" in place of the panels.
-- [ ] **CQ-PAGE-005**: When the user chooses "Open RCA ticket" on the Code Quality page, the `MetricRef` shall carry the metric id, tenant, and date range, and the SonarQube project and point when chosen from one.
+- [ ] **CQ-PAGE-005**: The Code Quality area descriptor shall carry a `reportingArea` catalog entry with area `code-quality` and the dimension's metric definitions, and its page shall pass `code-quality` as the kit's area.
 
 ## Registration
 
