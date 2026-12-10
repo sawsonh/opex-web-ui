@@ -1,0 +1,7 @@
+dist
+coverage
+smoke/test-results
+package-lock.json
+src/**/generated
+docs
+*.md
