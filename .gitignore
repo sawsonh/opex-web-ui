@@ -1,6 +1,8 @@
 node_modules
 dist
 coverage
+smoke/test-results
+playwright-report
 .env.local
 .env.*.local
 src/**/generated

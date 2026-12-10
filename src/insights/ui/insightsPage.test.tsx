@@ -559,7 +559,12 @@ describe('requesting a report', () => {
     await waitFor(() => {
       expect(shell.location()).toContain(`report=${NEW_ID}`);
     });
-    expect(within(await reportView()).getByText('Analyzing')).toBeVisible();
+    // The new report's view replaces the old one once its details arrive.
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('region', { name: PERIOD })).getByText('Analyzing'),
+      ).toBeVisible();
+    });
     expect(counts.list).toBeGreaterThan(listReads);
   });
 

@@ -372,21 +372,21 @@ Limits that `opex-web-api` enforces and the UI also enforces, so a user learns o
 
 ```mermaid
 flowchart LR
-    B[Build<br/>install · type-check · lint · format check · bundle] --> T[Test<br/>unit + component · coverage ≥ 90%]
-    T --> D[Deploy<br/>S3 sync · CloudFront invalidation]
+    B[Build<br/>install · type-check · lint · format check · build check] --> T[Test<br/>unit + component · coverage ≥ 90%]
+    T --> D[Deploy<br/>profile bundle · S3 upload · CloudFront invalidation]
     D --> S[Smoke Test<br/>demo, against deployed environment]
 ```
 
 | Trigger | Target profile | Concurrency |
 |---|---|---|
-| Commit to a pull request | `QA` | Latest wins — a newer QA run cancels any in-progress one |
-| Commit to `main` (squash merge of a PR) | `PROD` | Runs serially; never cancelled mid-deploy |
+| Commit to a pull request | `QA` | A newer commit cancels the same pull request's Build and Test; deploys to QA run one at a time and are never cancelled |
+| Commit to `main` (squash merge of a PR) | `PROD` | Deploys to PROD run one at a time and are never cancelled |
 
-Workflows run on GitHub Actions.
+Workflows run on GitHub Actions. Build and Test check the code without any environment's values; Deploy builds the bundle for its target profile and publishes it.
 
 - **AWS access through GitHub OIDC.** The Deploy stage assumes the target environment's IAM role through GitHub's OIDC provider and receives short-lived credentials for that run only. No long-lived AWS keys exist in GitHub.
 - **Fork pull requests** receive no OIDC token, so they run Build and Test only.
-- **Per-environment values** are GitHub Environment variables on `qa` and `prod`, set to the values `opex-infra-cdk` outputs: the deploy role ARN, region, S3 bucket, CloudFront distribution ID, the deployed app's URL for the smoke test, and the main and admin pools' user pool IDs and app client IDs. The Build stage passes the Cognito values to the bundle as build-time environment variables.
+- **Per-environment values** are GitHub Environment variables on `qa` and `prod`, set to the values `opex-infra-cdk` outputs: the deploy role ARN, region, S3 bucket, CloudFront distribution ID, the deployed app's URL for the smoke test, and the main and admin pools' user pool IDs and app client IDs. The Deploy stage passes the Cognito values to the bundle as build-time environment variables.
 - **Smoke tests use the demo.** They open the deployed app, enter the demo, and load dashboards through `/v1` without signing in, so they need no credentials and cannot change data or notify the administrator.
 
 ### Components and design docs
@@ -490,8 +490,8 @@ The API client and types are generated from the `opex-web-api` OAS. Each module'
 Each profile's bundle is built with that profile's configuration. In CI the Cognito values come from GitHub Environment variables set to `opex-infra-cdk`'s outputs.
 
 - *Alternative — runtime `config.json` fetched at startup:* one artifact promotable across environments, but adds a startup request, a failure mode before the app can render, and a file the pipeline or `opex-infra-cdk` must publish.
-- *Alternative — read the values from SSM Parameter Store during Build:* no manual copy, but the Build stage would need AWS credentials, which fork pull requests do not get.
-- *Why this one:* QA and PROD builds already come from separate workflow runs, the values change only when a pool is recreated, and the LOCAL sign-in adapter stays out of deployed bundles.
+- *Alternative — read the values from SSM Parameter Store during Deploy:* no manual copy, but every deploy gains an AWS read and the deploy role a permission for values that change only when a pool is recreated.
+- *Why this one:* each environment's bundle is built in that environment's deploy, the values change only when a pool is recreated, and the LOCAL sign-in adapter stays out of deployed bundles. The accepted cost: the bundle Test checked is not byte-for-byte the bundle deployed, so Deploy repeats the build-time configuration check and the LOCAL-adapter guard on the bundle it publishes.
 
 ### 12. Toolchain
 
@@ -511,13 +511,13 @@ Each profile's bundle is built with that profile's configuration. In CI the Cogn
 | Smoke tests | Playwright against the deployed environment | Cypress |
 | Coverage | Vitest V8 coverage, thresholds enforced in the Test stage | — |
 
-### 13. QA deployment: latest pull request wins
+### 13. QA deployment: one shared environment, deploys never cancelled
 
-Pull requests share one QA environment. A newer QA workflow run cancels any in-progress one, so QA reflects the most recently pushed pull request.
+Pull requests share one QA environment. A newer commit on a pull request cancels that pull request's Build and Test, but a deploy, once started, always finishes: deploys to an environment run one at a time, and while one runs, only the newest waiting deploy is kept.
 
-- *Alternative — serialized queue:* every PR gets deployed and smoke-tested in turn, but queues grow and QA spends time on stale commits.
+- *Alternative — latest wins:* a newer run cancels any in-progress one, including a deploy, for the fastest feedback; but a deploy cancelled between uploading assets and `index.html` leaves the environment half-released.
 - *Alternative — per-PR preview environments:* full isolation, but requires `opex-infra-cdk` to provision and tear down environments per PR.
-- *Why this one:* fastest feedback on the newest change with no extra infrastructure. The accepted cost: QA may change under someone mid-review, and a cancelled run means an older PR's last QA smoke test may not reflect its final commit.
+- *Why this one:* QA is always a complete release, and it matches the other OpEx repositories' pipelines. The accepted cost: QA reflects whichever pull request deployed last, so it may change under someone mid-review.
 
 ## Success Metrics
 

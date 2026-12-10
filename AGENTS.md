@@ -100,9 +100,9 @@ Build → Test → Deploy → Smoke Test
 | Pull request commits | `QA` | `QA` |
 | Commits to `main` (squash merges of approved PRs) | `PROD` | `PROD` |
 
-- **Build** — install, type-check, lint, format check, and produce the static bundle for the target profile.
+- **Build** — install, type-check, lint, format check, and check that the app builds.
 - **Test** — unit/component tests; fails if the coverage threshold is not met.
-- **Deploy** — publish the bundle to the target profile's S3 bucket and invalidate its CloudFront distribution.
+- **Deploy** — build the static bundle for the target profile, publish it to that profile's S3 bucket, and invalidate its CloudFront distribution.
 - **Smoke Test** — verify the deployed app in the target environment loads and can reach `opex-web-api`; a failure fails the workflow.
 - **AWS access uses GitHub OIDC.** The Deploy stage assumes the environment's IAM role through GitHub's OIDC provider. No long-lived AWS keys are stored in GitHub. The role and its trust policy are provisioned by `opex-infra-cdk`.
 - **Fork PRs** get no OIDC token, so they run Build and Test only and skip Deploy and Smoke Test.

@@ -9,7 +9,7 @@ import globals from 'globals';
 const AREAS = ['dimensions/*', 'insights', 'improvement', 'access-requests', 'administration'];
 
 export default defineConfig(
-  { ignores: ['dist', 'coverage', 'src/**/generated/**'] },
+  { ignores: ['dist', 'coverage', 'src/**/generated/**', 'smoke/test-results'] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
@@ -85,7 +85,8 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
   {
-    files: ['*.config.{js,ts}'],
+    // Pipeline scripts, the smoke test, and tool configuration run in Node.js.
+    files: ['*.config.{js,ts}', 'scripts/**/*.ts', 'smoke/**/*.ts'],
     languageOptions: { globals: { ...globals.node } },
   },
 );
