@@ -1,0 +1,33 @@
+# @spec PIPE-WF-001, PIPE-WF-002, PIPE-WF-003, PIPE-WF-004, PIPE-DEPLOY-001
+name: Pull request
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # A newer commit on the pull request cancels this one's Build and Test.
+    concurrency:
+      group: build-and-test-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/build-and-test.yml
+
+  deploy:
+    needs: build-and-test
+    # A fork's pull request gets no OIDC token, so it runs Build and Test only.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      id-token: write
+    # One deploy to QA at a time, held through its smoke test; a running deploy is never cancelled.
+    concurrency:
+      group: deploy-qa
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: qa

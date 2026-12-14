@@ -1,0 +1,92 @@
+# @spec PIPE-WF-003, PIPE-WF-004, PIPE-WF-005, PIPE-SMOKE-007
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The GitHub Environment to deploy to
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # @spec PIPE-BUILD-002, PIPE-BUILD-003, PIPE-DEPLOY-002, PIPE-DEPLOY-003, PIPE-DEPLOY-004, PIPE-DEPLOY-005, PIPE-DEPLOY-006
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the bundle
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          VITE_COGNITO_REGION: ${{ vars.COGNITO_REGION }}
+          VITE_MAIN_USER_POOL_ID: ${{ vars.MAIN_USER_POOL_ID }}
+          VITE_MAIN_USER_POOL_CLIENT_ID: ${{ vars.MAIN_USER_POOL_CLIENT_ID }}
+          VITE_ADMIN_USER_POOL_ID: ${{ vars.ADMIN_USER_POOL_ID }}
+          VITE_ADMIN_USER_POOL_CLIENT_ID: ${{ vars.ADMIN_USER_POOL_CLIENT_ID }}
+        # The profile is the environment's name in capitals: qa → QA, prod → PROD.
+        run: VITE_PROFILE="${ENVIRONMENT^^}" npm run build
+      - name: Bundle guard
+        run: node scripts/checkBundle.ts dist
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish
+        env:
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+        run: scripts/publish.sh "$S3_BUCKET" dist "$GITHUB_SHA"
+      - name: Invalidate index.html
+        env:
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" \
+            --paths /index.html / --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+
+  # @spec PIPE-SMOKE-001, PIPE-SMOKE-002, PIPE-SMOKE-003, PIPE-SMOKE-004, PIPE-SMOKE-005, PIPE-SMOKE-006
+  smoke-test:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: npm run smoke
+      - name: Upload the smoke-test trace
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-trace
+          path: smoke/test-results/
+          if-no-files-found: warn
