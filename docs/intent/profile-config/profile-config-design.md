@@ -17,7 +17,7 @@ Three principles govern it:
 
 ## Configuration Values
 
-Values arrive as Vite build-time environment variables (prefix `VITE_`). In CI they come from GitHub Environment variables; in `LOCAL` from `.env.local` files that are git-ignored.
+Values arrive as Vite build-time environment variables (prefix `VITE_`). In CI they come from GitHub Environment variables. In `LOCAL` they come from the dev server's process environment, which `opex-infra-cdk`'s `local/start.sh` sets, or from a git-ignored `.env.local` when the dev server is run by hand; a process variable wins over a file entry of the same name.
 
 | Variable | Profiles | Meaning | Validation |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Cognito variables are rejected in a `LOCAL` build, and `VITE_LOCAL_IDENTITIES` i
 
 ### LOCAL development identities
 
-`VITE_LOCAL_IDENTITIES` is a JSON array of `{ "label": string, "pool": "main" | "admin", "token": string }`. Each `token` is an access token minted with `dotnet user-jwts` against `opex-web-api`'s local issuer for that pool. Labels are shown on the LOCAL sign-in page (e.g. "Editor — tenant acme"). The array must be non-empty, labels unique, and each token a syntactically well-formed JWT (three base64url segments). Token expiry is not checked here; an expired token surfaces as a `401` from the local API.
+`VITE_LOCAL_IDENTITIES` is a JSON array of `{ "label": string, "pool": "main" | "admin", "token": string }`. Each `token` is an access token signed for `opex-web-api`'s local issuer for that pool; `local/start.sh` mints a new set on every run. Labels are shown on the LOCAL sign-in page (e.g. "Editor — tenant acme"). The array must be non-empty, labels unique, and each token a syntactically well-formed JWT (three base64url segments). Token expiry is not checked here; an expired token surfaces as a `401` from the local API.
 
 ## The `ProfileConfig` Type
 
@@ -64,6 +64,10 @@ main.tsx ── loadProfileConfig(import.meta.env) ──▶ ProfileConfig | Con
 - The build calls it from the Vite config, so the Build stage fails before bundling.
 - At startup the composition root parses `import.meta.env` once. On success it passes the frozen `ProfileConfig` to the modules that need it by constructor or provider injection. On failure it renders a static "This deployment is misconfigured" page and starts nothing else.
 
+## Dev Server
+
+The dev server (`vite` with `command` `serve`) proxies every request under `/v1` to `http://localhost:5080`, the address of `opex-web-api`'s `Local` launch profile, so the SPA keeps calling `/v1` on its own origin in `LOCAL` as it does behind CloudFront. The proxy is part of the dev server only; a build carries no API address.
+
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
@@ -72,7 +76,8 @@ main.tsx ── loadProfileConfig(import.meta.env) ──▶ ProfileConfig | Con
 | How modules get config | Injected from the composition root | A global `getConfig()` singleton | Injection lets tests and stories pass any config without module mocking, and keeps `platform/*` free of startup ordering assumptions. |
 | Adapter selection key | `auth.kind` discriminant | Branching on `profile` | Behavior follows the shape of the values, so a new profile needs no code changes and no inline `if (profile === …)`. |
 | Cross-profile rejection | Cognito variables forbidden in LOCAL, LOCAL identities forbidden in QA/PROD | Ignore extra variables | A stray development token in a deployed bundle would be a credential leak; rejecting it costs nothing. |
-| LOCAL identities as config | JSON in a git-ignored `.env.local` | A checked-in fixture file; fetching tokens from the local API at runtime | Tokens are developer-specific and expire; keeping them out of git and out of runtime calls keeps LOCAL simple and leak-free. |
+| LOCAL identities as config | JSON in `VITE_LOCAL_IDENTITIES`, set by the local launcher's environment or a git-ignored `.env.local` | A checked-in fixture file; fetching tokens from the local API at runtime | Tokens are developer-specific and expire; keeping them out of git and out of runtime calls keeps LOCAL simple and leak-free. |
+| Local API address | Fixed `http://localhost:5080` in the dev server's proxy | A configurable proxy target variable | The API's `Local` launch profile fixes the port, and the local launcher checks it is free; a variable would add a value to keep in sync with nothing to choose. |
 
 ## Open Questions & Future Decisions
 

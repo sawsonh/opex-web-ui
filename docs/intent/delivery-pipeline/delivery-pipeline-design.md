@@ -86,7 +86,7 @@ The keep-or-delete decision is a pure function, `scripts/releaseAssets.ts`, give
 
 ### Bundle guard
 
-`scripts/checkBundle.ts` fails when any file under the given directory contains `dotnet user-jwts`, the LOCAL sign-in adapter's marker text, so a LOCAL adapter that escapes build-time elimination stops the pipeline instead of reaching an environment.
+`scripts/checkBundle.ts` fails when any file under the given directory contains `local/start.sh`, the LOCAL sign-in adapter's marker text, so a LOCAL adapter that escapes build-time elimination stops the pipeline instead of reaching an environment.
 
 ### Smoke Test — `deploy.yml`, job `smoke-test`
 

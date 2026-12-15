@@ -23,3 +23,7 @@ Design: `profile-config-design.md`
 
 - [x] **CFG-012**: The `ProfileConfig` shall express the sign-in adapter as an `auth` value discriminated by `kind`: `local` with the development identities, or `cognito` with the region and both pools' user pool id and app client id.
 - [x] **CFG-013**: The application shall select its sign-in adapter from `ProfileConfig.auth.kind`, and no module shall branch on `ProfileConfig.profile` for behavior other than display.
+
+## Dev server
+
+- [x] **CFG-014**: When the dev server runs, the Vite configuration shall proxy every request whose path starts with `/v1` to `http://localhost:5080`.

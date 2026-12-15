@@ -32,6 +32,14 @@ describe('the Vite configuration', () => {
   });
 });
 
+// @spec CFG-014
+describe('the dev server', () => {
+  it('proxies /v1 to opex-web-api on localhost:5080', () => {
+    vi.stubEnv('VITE_PROFILE', 'LOCAL');
+    expect(resolve('serve').server?.proxy).toEqual({ '/v1': 'http://localhost:5080' });
+  });
+});
+
 const QA_ENV = {
   VITE_PROFILE: 'QA',
   VITE_COGNITO_REGION: 'eu-west-1',
@@ -70,6 +78,6 @@ describe('the LOCAL sign-in adapter in bundles', () => {
     const code = chunks.map((chunk) => (chunk.type === 'chunk' ? chunk.code : '')).join('\n');
 
     expect(code).toContain('eu-west-1_MainPool1');
-    expect(code).not.toContain('dotnet user-jwts');
+    expect(code).not.toContain('local/start.sh');
   });
 });

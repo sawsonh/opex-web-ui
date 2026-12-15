@@ -13,7 +13,7 @@ Design: `delivery-pipeline-design.md`
 ## Build
 
 - [x] **PIPE-BUILD-001**: The Build stage shall type-check, lint with zero warnings allowed, check formatting, and build the app with placeholder QA profile values that pass Profile Config's validation, failing on the first step that fails.
-- [x] **PIPE-BUILD-002**: If a bundle built by the Build stage or the Deploy stage contains the text `dotnet user-jwts`, then that stage shall fail.
+- [x] **PIPE-BUILD-002**: If a bundle built by the Build stage or the Deploy stage contains the text `local/start.sh`, then that stage shall fail.
 - [x] **PIPE-BUILD-003**: The Deploy stage shall build the bundle with `VITE_PROFILE` set to the environment's profile (`QA` for `qa`, `PROD` for `prod`) and the Cognito values from the environment's variables, and publish exactly the bundle it built.
 
 ## Test
