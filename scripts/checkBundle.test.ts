@@ -17,12 +17,12 @@ function bundle(files: Readonly<Record<string, string>>): string {
 describe('the bundle guard', () => {
   // @spec PIPE-BUILD-002
   it("finds every file holding the LOCAL sign-in adapter's marker", () => {
-    expect(LOCAL_ADAPTER_MARKER).toBe('dotnet user-jwts');
+    expect(LOCAL_ADAPTER_MARKER).toBe('local/start.sh');
     const dir = bundle({
       'index.html': '<html></html>',
       'assets/app-1.js': 'const a = 1;',
-      'assets/local-2.js': 'mint a token with dotnet user-jwts',
-      'assets/nested/more-3.js': '"dotnet user-jwts"',
+      'assets/local-2.js': 'restart the local stack with `local/start.sh`',
+      'assets/nested/more-3.js': '"local/start.sh"',
     });
     expect(filesContaining(dir, LOCAL_ADAPTER_MARKER)).toEqual([
       'assets/local-2.js',

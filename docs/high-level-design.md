@@ -235,7 +235,7 @@ sequenceDiagram
 - **Tokens** live in `sessionStorage`, scoped to the tab. A new tab adopts the session of an already signed-in tab over a same-origin `BroadcastChannel` handoff, and signs in normally when no tab answers.
 - **Signing out** revokes the refresh token, clears the tab's tokens, and tells other tabs to clear theirs.
 - **Only the access token** is sent to `/v1`. The ID token is never sent to the API. Tokens are never logged, never placed in a URL, and never sent anywhere except Cognito and `/v1`.
-- **`LOCAL`** uses a development-only adapter behind the `SessionGateway` port the Cognito adapter also implements: a sign-in page listing development identities (editor, administrator) whose tokens are minted with `dotnet user-jwts` against `opex-web-api`'s local issuers and kept in a git-ignored local environment file. The adapter is selected by profile at build time and is absent from `QA` and `PROD` bundles.
+- **`LOCAL`** uses a development-only adapter behind the `SessionGateway` port the Cognito adapter also implements: a sign-in page listing development identities (editor, administrator) whose tokens are signed for `opex-web-api`'s local issuers. `opex-infra-cdk`'s `local/start.sh`, which runs the local stack, mints them on every run and hands them to the dev server through its environment; a developer running the dev server by hand supplies them in a git-ignored `.env.local`. The adapter is selected by profile at build time and is absent from `QA` and `PROD` bundles.
 
 ### Roles and tenants
 
@@ -360,7 +360,7 @@ Limits that `opex-web-api` enforces and the UI also enforces, so a user learns o
 
 | Profile | UI runs | API (`/v1`) | Sign-in |
 |---|---|---|---|
-| `LOCAL` | Vite dev server, proxying `/v1` to a locally running `opex-web-api` on `localhost` | Local `opex-web-api` (the UI is unaware of the ministack container it uses) | Development identities from `dotnet user-jwts` |
+| `LOCAL` | Vite dev server on port 5173, proxying `/v1` to `opex-web-api` on `http://localhost:5080` (its `Local` launch profile) | Local `opex-web-api` (the UI is unaware of the ministack container it uses) | Development identities minted by `opex-infra-cdk`'s `local/start.sh` |
 | `QA` | S3 + CloudFront (QA) | QA `opex-web-api` behind the same CloudFront | QA main and admin pools |
 | `PROD` | S3 + CloudFront (PROD) | PROD `opex-web-api` behind the same CloudFront | PROD main and admin pools |
 
@@ -532,7 +532,6 @@ Pull requests share one QA environment. A newer commit on a pull request cancels
 
 ## Open Questions
 
-- **Local API port:** the `LOCAL` profile's `opex-web-api` port is not yet fixed.
 - **Token lifetimes:** access-token and refresh-token validity for each pool's app client.
 - **Tenant endpoints:** the paths of the administrator's tenant list (id, name, type) and tenant creation, and an endpoint through which members read their own tenants' names and types — tenant groups carry only ids.
 - **Tenant configuration concurrency:** whether the API detects conflicting edits (e.g. a version or ETag) so that two editors cannot silently overwrite each other, and when a saved change takes effect in collection.

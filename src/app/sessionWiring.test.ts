@@ -155,7 +155,8 @@ describe('a session the API rejects', () => {
     expect(navigate).toHaveBeenCalledWith({
       to: `/sign-in?${new URLSearchParams({ returnTo: `/t/${TENANT}/code-quality?range=last-7-days` }).toString()}`,
       state: {
-        notice: 'This development token has expired; mint a new one with `dotnet user-jwts`.',
+        notice:
+          'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh`.',
       },
     });
     expect(queryClient.getQueryData(['tenants', 'list'])).toBeUndefined();

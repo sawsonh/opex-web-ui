@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Text only the LOCAL sign-in adapter carries; a deployed bundle must not contain it. */
-export const LOCAL_ADAPTER_MARKER = 'dotnet user-jwts';
+export const LOCAL_ADAPTER_MARKER = 'local/start.sh';
 
 /** The files under `dir` whose contents include `text`, as sorted paths relative to `dir`. */
 export function filesContaining(dir: string, text: string): string[] {
