@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BLANK, apiError, renderForm, type TeamSettings } from '../../test/renderForm';
+import { FailureDetailProvider } from '../ui/FailureDetail';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -324,6 +325,72 @@ describe('a save that fails unexpectedly', () => {
     });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByLabelText('Name')).toHaveValue('Payments');
+  });
+});
+
+// @spec FORM-SAVE-013
+describe('a failed save, traced', () => {
+  const REQUEST = { method: 'PUT', path: '/v1/tenants/64656d6f0000000000000001/team' };
+
+  it.each([
+    ['server', { status: 500 }, "OpEx couldn't save this"],
+    ['network', { timedOut: false }, "Couldn't reach OpEx"],
+    ['notFound', {}, 'Something went wrong.'],
+  ] as const)('shows the reference of a %s failure', async (kind, extra, message) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { user } = renderForm({
+      options: {
+        submit: () =>
+          Promise.reject(apiError(kind, { ...extra, reference: 'ref-1', request: REQUEST })),
+      },
+    });
+    await fillAndSave(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    expect(within(alert).getByText('Reference: ref-1')).toBeVisible();
+    expect(within(alert).queryByText(/PUT \/v1/)).toBeNull();
+  });
+
+  it('shows the request line while the failure detail is enabled', async () => {
+    const { user } = renderForm({
+      options: {
+        submit: () =>
+          Promise.reject(
+            apiError('server', {
+              status: 500,
+              reference: 'ref-2',
+              request: { ...REQUEST, status: 500 },
+            }),
+          ),
+      },
+      wrap: (form) => <FailureDetailProvider value={true}>{form}</FailureDetailProvider>,
+    });
+    await fillAndSave(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Reference: ref-2')).toBeVisible();
+    expect(
+      within(alert).getByText('PUT /v1/tenants/64656d6f0000000000000001/team → 500'),
+    ).toBeVisible();
+  });
+
+  it('logs a defect with its kind and reference only', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { user } = renderForm({
+      options: {
+        submit: () =>
+          Promise.reject(
+            apiError('notFound', { reference: 'ref-3', request: { ...REQUEST, status: 404 } }),
+          ),
+      },
+    });
+    await fillAndSave(user);
+
+    await screen.findByRole('alert');
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0]?.[0])).toContain('ref-3');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('/v1/');
   });
 });
 

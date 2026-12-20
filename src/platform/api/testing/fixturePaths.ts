@@ -24,6 +24,17 @@ interface TenantRead {
   responses: { 200: Json<{ value: number }> };
 }
 
+interface TenantQueryRead {
+  parameters: {
+    query?: { from?: string };
+    header?: never;
+    path: { tenantId: string };
+    cookie?: never;
+  };
+  requestBody?: never;
+  responses: { 200: Json<{ value: number }> };
+}
+
 export interface paths {
   '/access-requests': {
     post: {
@@ -34,6 +45,7 @@ export interface paths {
   };
   '/tenants/{tenantId}/code-quality/overview': { get: TenantRead };
   '/tenants/{tenantId}/code-quality/overview/export': { get: TenantRead };
+  '/tenants/{tenantId}/insights/reports': { get: TenantQueryRead };
   '/tenants/{tenantId}/settings/github': {
     get: TenantRead;
     put: {

@@ -141,11 +141,20 @@ Pure domain logic in `shared/domain` (`DateRange`, `DateRangePreset`, `resolvePr
 | Render error inside an area | Error boundary around the area outlet | "This section failed to load" with retry; top bar and navigation keep working |
 | Lazy chunk fails to load | Same boundary, detected as a chunk-load error | "A new version of OpEx is available" with a reload button |
 | `ApiError.forbidden` | The view that made the request | "Your account isn't permitted to do this" — the session continues |
-| `ApiError.refused` | The view | Treated as a defect: "Something went wrong", logged without request details |
+| `ApiError.refused`, `notFound`, `conflict`, `validation` on a read, or a non-`ApiError` | The view | Treated as a defect: "Something went wrong.", logged with its kind and reference, without request details |
 | `ApiError.network` / `server` after query retries | The view | "Couldn't load this data" with retry |
 | Unknown route | Not-found page | Link home |
 
 Each area renders its own data failures inside its panels, with shared pieces so they look and read the same everywhere: `dataFailureOf(error)` in `platform/api` classifies an error as `forbidden`, `defect`, or `unavailable`, and the `DataFailure` component in `shared/ui` renders that classification. An aborted request shows nothing.
+
+### Tracing a failure
+
+A defect or an unavailable read gives the user something to trace it by, so "Something went wrong." is never a dead end:
+
+- **Reference, in every profile.** When the failed request has a `reference` (see API Client, Error Mapping), the message is followed by "Reference: {reference}" as selectable text. It is the correlation ID `opex-web-api` writes on every log line for that request, so searching the API's log for it finds what happened. A reference identifies one request and nothing about the user, so `QA` and `PROD` show it too.
+- **Request detail, in `LOCAL` only.** In `LOCAL` the reference is followed by one line naming the request and its outcome: `{method} {path} → {status} {problem detail}`, for example `GET /v1/tenants → 404 No resource exists at this path.` A request with no response reads `→ no response` (`→ timed out after 30 s` for a timeout), and a refused one reads `→ not sent (refused: {reason})`. Paths hold tenant ids, so deployed profiles never show them.
+
+`dataFailureOf` copies `reference` and the request detail from the `ApiError` into the `defect` and `unavailable` states. `DataFailure` reads whether to show the request detail from a `FailureDetailProvider` in `shared/ui`, which the composition root sets from `ProfileConfig.profile` — a diagnostics use of the profile, as Profile Config allows. Forms show save failures the same way, with the same `FailureDetail` piece (see Forms).
 
 ## Decisions & Alternatives
 
@@ -158,6 +167,7 @@ Each area renders its own data failures inside its panels, with shared pieces so
 | Calendar for "today" and displayed times | The browser's local time zone | UTC; a per-tenant time zone | Users read dates in their own day; the API's values stay UTC and the conversion is a presentation transform. |
 | Tenant switch | Keep area and date range | Reset to the tenant's first area | Keeping the view lets a user compare the same metric across tenants. |
 | Where return-to travels | `returnTo` query parameter | History state; `sessionStorage` | Survives a reload of the sign-in page and needs no storage; Auth & Session validates it before use. |
+| What a user can trace a failure by | The request's reference in every profile; the request and outcome in `LOCAL` only | A generic message everywhere, with details only in the browser console; full details in every profile | A reference on screen is what a developer or a support request needs to find the API's log line, and it reveals nothing; paths carry tenant ids and API detail, which belong on a developer's machine only. |
 | Failure presentation's home | Classifier in `platform/api`, component in `shared/ui` | One component in `app` | Areas may not import `app`, and `shared` may not import `platform`; splitting the two keeps both rules. |
 
 ## Open Questions & Future Decisions

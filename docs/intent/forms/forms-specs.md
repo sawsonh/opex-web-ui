@@ -21,6 +21,7 @@ Design: `forms-design.md`
 - [x] **FORM-SAVE-009**: The form shall never merge the API's current record into the user's values automatically.
 - [x] **FORM-SAVE-010**: If loading the latest version fails, then the form shall keep every value and show the failure as for a save.
 - [x] **FORM-SAVE-011**: If a save fails for any other reason than those above, then the form shall keep every value, show "Something went wrong." with no retry, and log the failure's kind once; if it fails as `aborted` or `unauthorized`, then the form shall keep every value and show no failure.
+- [x] **FORM-SAVE-013**: When a save fails as `defect`, `network` or `server` and its `ApiError` has a `reference`, the form shall show "Reference: {reference}" below the failure message, and, while the failure detail is enabled, the request line SHELL-FAIL-006 describes; the `saveFailureOf` function shall carry the `reference` and `request` from the `ApiError` into those save failures.
 - [x] **FORM-SAVE-012**: The `saveFailureOf` function in `platform/api` shall map `ApiError` kinds to save failures: `validation` with its field errors, `conflict`, `network`, `server`, `rateLimited` with `retryAfterSeconds`, `forbidden`, `null` for `aborted` and `unauthorized`, and `defect` for every other error.
 
 ## Length and count limits

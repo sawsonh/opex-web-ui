@@ -53,13 +53,16 @@ function sourceFiles(directory = 'src'): string[] {
   });
 }
 
-// @spec CFG-013
+// @spec CFG-013, SHELL-FAIL-007
 describe('use of the profile name', () => {
-  it('is read only by the environment badge', () => {
+  it('is read only for display: the environment badge and the failure detail', () => {
     const readers = sourceFiles()
       .filter((path) => !path.startsWith(join('src', 'test')))
       .filter((path) => /\.profile\b/.test(readFileSync(path, 'utf8')))
       .map((path) => relative('.', path));
-    expect(readers).toEqual(['src/app/layout/EnvironmentBadge.tsx']);
+    expect(readers.sort()).toEqual([
+      'src/app/failureDetail.ts',
+      'src/app/layout/EnvironmentBadge.tsx',
+    ]);
   });
 });

@@ -1,6 +1,12 @@
 import createClient, { type Client, type Middleware } from 'openapi-fetch';
 import { isTenantId, type TenantId } from '../../shared/domain/tenantId';
-import { ApiError, isApiError, type ApiErrorDetails, type RefusalReason } from './apiError';
+import {
+  ApiError,
+  isApiError,
+  type ApiErrorDetails,
+  type FailedRequest,
+  type RefusalReason,
+} from './apiError';
 import { ACCESS_REQUESTS_PATH, DEMO_READ_ROUTES, DEMO_TENANTS_PATH } from './routes';
 import type { SessionCredentials } from './sessionCredentials';
 
@@ -15,6 +21,8 @@ export interface ApiClientOptions {
   readonly credentials: SessionCredentials;
   readonly demoReadRoutes?: readonly string[];
   readonly timeoutMs?: number;
+  /** A new correlation ID for each send; a random UUID by default. */
+  readonly correlationId?: () => string;
 }
 
 export interface ApiResult<T> {
@@ -32,6 +40,26 @@ export interface ApiClient<Paths extends object> {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+const CORRELATION_HEADER = 'X-Correlation-Id';
+
+/** What a sent attempt is known by when it fails. */
+interface Attempt {
+  readonly reference: string;
+  readonly request: FailedRequest;
+}
+
+function requestOf(request: Request): FailedRequest {
+  return { method: request.method.toUpperCase(), path: new URL(request.url).pathname };
+}
+
+/** The error with its attempt's reference and request added; an aborted request gets neither. */
+function traced(error: ApiError, attempt: Attempt | undefined, response?: Response): ApiError {
+  if (error.kind === 'aborted' || attempt === undefined) return error;
+  const reference = response?.headers.get(CORRELATION_HEADER) ?? attempt.reference;
+  const request =
+    response === undefined ? attempt.request : { ...attempt.request, status: response.status };
+  return new ApiError(error.kind, { ...error.details, reference, request });
+}
 
 function refused(reason: RefusalReason): ApiError {
   return new ApiError('refused', { reason });
@@ -144,13 +172,33 @@ function demoTenantsFrom(body: unknown): DemoTenant[] {
 // @spec API-GUARD-001, API-GUARD-002, API-GUARD-003, API-GUARD-004, API-GUARD-005, API-GUARD-006
 // @spec API-DEMO-001, API-DEMO-002, API-DEMO-003, API-DEMO-004
 // @spec API-401-001, API-401-002, API-401-003, API-401-004, API-401-005
-// @spec API-ERR-001, API-ERR-002, API-ERR-003, API-ERR-004
+// @spec API-ERR-001, API-ERR-002, API-ERR-003, API-ERR-004, API-ERR-006, API-ERR-007
+// @spec API-TRANS-004
 export function createApiClient<Paths extends object>(options: ApiClientOptions): ApiClient<Paths> {
   const { credentials } = options;
   const baseUrl = `${options.origin}/v1`;
   const demoReadRoutes = options.demoReadRoutes ?? DEMO_READ_ROUTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const newCorrelationId = options.correlationId ?? (() => globalThis.crypto.randomUUID());
   const send = (request: Request): Promise<Response> => globalThis.fetch(request);
+  /** The attempt each response answered, so a failure can name it. */
+  const attempts = new WeakMap<Response, Attempt>();
+
+  /** Stamps a new correlation ID on the request and sends it, remembering the attempt. */
+  async function sendAttempt(request: Request): Promise<Response> {
+    const reference = newCorrelationId();
+    const headers = new Headers(request.headers);
+    headers.set(CORRELATION_HEADER, reference);
+    const attempt = { reference, request: requestOf(request) };
+    let response: Response;
+    try {
+      response = await send(new Request(request, { headers }));
+    } catch (error) {
+      throw traced(transportError(error), attempt);
+    }
+    attempts.set(response, attempt);
+    return response;
+  }
 
   let demoList: Promise<readonly DemoTenant[]> | undefined;
   let lastRefresh: { readonly replaced: string; readonly token: Promise<string> } | undefined;
@@ -170,16 +218,11 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
   }
 
   async function loadDemoTenants(): Promise<readonly DemoTenant[]> {
-    let response: Response;
-    try {
-      response = await send(
-        new Request(`${baseUrl}${DEMO_TENANTS_PATH}`, { signal: AbortSignal.timeout(timeoutMs) }),
-      );
-    } catch (error) {
-      throw transportError(error);
-    }
+    const response = await sendAttempt(
+      new Request(`${baseUrl}${DEMO_TENANTS_PATH}`, { signal: AbortSignal.timeout(timeoutMs) }),
+    );
     const body = await parseJson(response);
-    if (!response.ok) throw statusError(response, body);
+    if (!response.ok) throw traced(statusError(response, body), attempts.get(response), response);
     return demoTenantsFrom(body);
   }
 
@@ -260,7 +303,13 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
   const middleware: Middleware = {
     async onRequest({ request, schemaPath, params, id }) {
       const method = request.method.toUpperCase();
-      const token = await authorize(method, schemaPath, params.path?.tenantId);
+      let token: string | undefined;
+      try {
+        token = await authorize(method, schemaPath, params.path?.tenantId);
+      } catch (error) {
+        if (!isApiError(error) || error.kind !== 'refused') throw error;
+        throw new ApiError('refused', { ...error.details, request: requestOf(request) });
+      }
 
       const headers = new Headers(request.headers);
       headers.delete('Authorization');
@@ -293,7 +342,7 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
       const token = await replacementFor(entry.token);
       const headers = new Headers(entry.replay.headers);
       headers.set('Authorization', `Bearer ${token}`);
-      const retried = await send(new Request(entry.replay, { headers }));
+      const retried = await sendAttempt(new Request(entry.replay, { headers }));
       if (retried.status === 401) credentials.sessionRejected();
       return retried;
     },
@@ -304,7 +353,7 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
     },
   };
 
-  const client = createClient<Paths>({ baseUrl, fetch: send });
+  const client = createClient<Paths>({ baseUrl, fetch: sendAttempt });
   client.use(middleware);
 
   async function call<T>(request: Promise<ApiResult<T>>): Promise<T> {
@@ -315,7 +364,8 @@ export function createApiClient<Paths extends object>(options: ApiClientOptions)
       throw transportError(error);
     }
     if (result.response.ok) return result.data as T;
-    throw statusError(result.response, result.error);
+    const { response } = result;
+    throw traced(statusError(response, result.error), attempts.get(response), response);
   }
 
   return { client, call, demoTenants, invalidateDemoTenants };

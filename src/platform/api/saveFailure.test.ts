@@ -50,3 +50,45 @@ describe('saveFailureOf', () => {
     expect(saveFailureOf('a string')).toEqual({ kind: 'defect', description: 'unknown' });
   });
 });
+
+const REQUEST = { method: 'PUT', path: '/v1/tenants/64656d6f0000000000000001/settings/github' };
+
+// @spec FORM-SAVE-013
+describe('saveFailureOf, tracing', () => {
+  it.each(['network', 'server'] as const)('carries the reference and request of %s', (kind) => {
+    const error = new ApiError(kind, {
+      reference: 'ref-1',
+      request: { ...REQUEST, ...(kind === 'server' ? { status: 503 } : {}) },
+      ...(kind === 'network' ? { timedOut: false } : {}),
+    });
+    expect(saveFailureOf(error)).toEqual({
+      kind,
+      trace: {
+        reference: 'ref-1',
+        request: { ...REQUEST, outcome: kind === 'server' ? '503' : 'no response' },
+      },
+    });
+  });
+
+  it('carries the reference and request of a defect', () => {
+    const error = new ApiError('notFound', {
+      reference: 'ref-2',
+      request: { ...REQUEST, status: 404 },
+      problem: { detail: 'No resource exists at this path.' },
+    });
+    expect(saveFailureOf(error)).toEqual({
+      kind: 'defect',
+      description: 'notFound',
+      trace: {
+        reference: 'ref-2',
+        request: { ...REQUEST, outcome: '404 No resource exists at this path.' },
+      },
+    });
+  });
+
+  it.each(['conflict', 'forbidden'] as const)('carries no trace for %s', (kind) => {
+    expect(saveFailureOf(new ApiError(kind, { reference: 'ref-3', request: REQUEST }))).toEqual({
+      kind,
+    });
+  });
+});
