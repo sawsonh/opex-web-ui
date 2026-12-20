@@ -57,6 +57,6 @@ export function createLocalGateway(options: {
     accessToken: async () => Promise.resolve(accessToken()),
     signOut: () => Promise.resolve(),
     sessionEndedMessage:
-      'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh`.',
+      'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh up`.',
   };
 }

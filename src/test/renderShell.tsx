@@ -219,7 +219,7 @@ export function fakeLocalGateway(users: Readonly<Record<string, UserContext>>) {
     signOut: () => Promise.resolve(),
     restore: () => Promise.resolve(null),
     sessionEndedMessage:
-      'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh`.',
+      'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh up`.',
     signInAs,
   };
   const loaded: LoadedGateway = {

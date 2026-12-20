@@ -54,7 +54,7 @@ Design: `auth-session-design.md`
 
 - [x] **AUTH-LOCAL-001**: Where `ProfileConfig.auth.kind` is `local`, the sign-in pages shall list every configured development identity as a "Sign in as {label}" button in place of the email and password form, and choosing one shall start a session with that identity's token as the access token and its configured pool.
 - [x] **AUTH-LOCAL-002**: Where `ProfileConfig.auth.kind` is `local`, the application shall hide the forgot-password links and "Change password", and `/sign-in/forgot`, `/admin/sign-in/forgot`, and `/account/password` shall show the not-found page.
-- [x] **AUTH-LOCAL-003**: Where `ProfileConfig.auth.kind` is `local`, if the local API rejects the session, then the application shall return to the LOCAL sign-in page with "This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh`."
+- [x] **AUTH-LOCAL-003**: Where `ProfileConfig.auth.kind` is `local`, if the local API rejects the session, then the application shall return to the LOCAL sign-in page with "This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh up`."
 - [x] **AUTH-LOCAL-004**: The LOCAL adapter shall be loaded through a dynamic import guarded by a build-time constant that the Vite configuration sets off when the parsed `auth.kind` is `cognito`, so the import is eliminated from those bundles.
 
 ## User context
