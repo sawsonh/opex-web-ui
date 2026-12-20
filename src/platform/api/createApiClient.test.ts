@@ -62,13 +62,31 @@ function credentials(mode: SessionMode, scope: TenantScope = { kind: 'all' }): F
   };
 }
 
-function client(creds: SessionCredentials, timeoutMs?: number): ApiClient<paths> {
+function client(
+  creds: SessionCredentials,
+  timeoutMs?: number,
+  correlationId?: () => string,
+): ApiClient<paths> {
   return createApiClient<paths>({
     origin: ORIGIN,
     credentials: creds,
     demoReadRoutes: DEMO_ROUTES,
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(correlationId === undefined ? {} : { correlationId }),
   });
+}
+
+/** Correlation ids `id-1`, `id-2`, … in the order sends ask for them. */
+function sequentialIds(): () => string {
+  let next = 0;
+  return () => {
+    next += 1;
+    return `id-${String(next)}`;
+  };
+}
+
+function correlationHeaders(): (string | null)[] {
+  return sent.map((request) => request.headers.get('x-correlation-id'));
 }
 
 function readOverview(api: ApiClient<paths>, tenantId: string, signal?: AbortSignal) {
@@ -720,5 +738,189 @@ describe('the Problem Details body', () => {
       (caught: unknown) => caught,
     );
     expect((failure as { details: { problem?: unknown } }).details.problem).toBeUndefined();
+  });
+});
+
+// @spec API-TRANS-004
+describe('correlation ids', () => {
+  it('sends a new X-Correlation-Id on every send', async () => {
+    const api = client(credentials('signedIn'), undefined, sequentialIds());
+    await readOverview(api, TENANT_A);
+    await readOverview(api, TENANT_A);
+    await submitAccessRequest(api);
+    expect(correlationHeaders()).toEqual(['id-1', 'id-2', 'id-3']);
+  });
+
+  it('sends a new id with the replay after a 401', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, ({ request }) =>
+        request.headers.get('authorization') === 'Bearer fresh-token'
+          ? HttpResponse.json({ value: 1 })
+          : new HttpResponse(null, { status: 401 }),
+      ),
+    );
+    await readOverview(client(credentials('signedIn'), undefined, sequentialIds()), TENANT_A);
+    expect(correlationHeaders()).toEqual(['id-1', 'id-2']);
+  });
+
+  it('defaults to a random UUID per send', async () => {
+    const api = client(credentials('signedIn'));
+    await readOverview(api, TENANT_A);
+    await readOverview(api, TENANT_A);
+    const [first, second] = correlationHeaders();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    expect(first).toMatch(uuid);
+    expect(second).toMatch(uuid);
+    expect(first).not.toEqual(second);
+  });
+});
+
+// @spec API-ERR-006
+describe('error references', () => {
+  it("carries the response's X-Correlation-Id", async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, () =>
+        HttpResponse.json(
+          { detail: 'x' },
+          { status: 500, headers: { 'X-Correlation-Id': 'from-the-api' } },
+        ),
+      ),
+    );
+    await expect(
+      readOverview(client(credentials('signedIn'), undefined, sequentialIds()), TENANT_A),
+    ).rejects.toMatchObject({ kind: 'server', details: { reference: 'from-the-api' } });
+  });
+
+  it('carries the id it sent when the response has none', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, () =>
+        HttpResponse.json({ detail: 'x' }, { status: 404 }),
+      ),
+    );
+    await expect(
+      readOverview(client(credentials('signedIn'), undefined, sequentialIds()), TENANT_A),
+    ).rejects.toMatchObject({ kind: 'notFound', details: { reference: 'id-1' } });
+  });
+
+  it('carries the id of the replay that failed after a 401', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, ({ request }) =>
+        request.headers.get('authorization') === 'Bearer fresh-token'
+          ? HttpResponse.json({ detail: 'x' }, { status: 404 })
+          : new HttpResponse(null, { status: 401 }),
+      ),
+    );
+    await expect(
+      readOverview(client(credentials('signedIn'), undefined, sequentialIds()), TENANT_A),
+    ).rejects.toMatchObject({ kind: 'notFound', details: { reference: 'id-2' } });
+  });
+
+  it('carries the id it sent for a network failure', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, () => HttpResponse.error()),
+    );
+    await expect(
+      readOverview(client(credentials('signedIn'), undefined, sequentialIds()), TENANT_A),
+    ).rejects.toMatchObject({ kind: 'network', details: { reference: 'id-1' } });
+  });
+
+  it('carries the id it sent for a timeout', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, async () => {
+        await delay(200);
+        return HttpResponse.json({ value: 1 });
+      }),
+    );
+    await expect(
+      readOverview(client(credentials('signedIn'), 20, sequentialIds()), TENANT_A),
+    ).rejects.toMatchObject({ kind: 'network', details: { timedOut: true, reference: 'id-1' } });
+  });
+
+  it('carries no reference for a request it refused without sending', async () => {
+    const error: unknown = await readOverview(client(credentials('none')), TENANT_A).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ kind: 'refused' });
+    expect((error as { details: { reference?: string } }).details.reference).toBeUndefined();
+  });
+
+  it('carries no reference or request for an aborted request', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/code-quality/overview`, async () => {
+        await delay(200);
+        return HttpResponse.json({ value: 1 });
+      }),
+    );
+    const controller = new AbortController();
+    const pending = readOverview(client(credentials('signedIn')), TENANT_A, controller.signal);
+    controller.abort();
+    const error: unknown = await pending.catch((e: unknown) => e);
+    expect(error).toMatchObject({ kind: 'aborted' });
+    const { details } = error as { details: { reference?: string; request?: unknown } };
+    expect(details.reference).toBeUndefined();
+    expect(details.request).toBeUndefined();
+  });
+});
+
+// @spec API-ERR-007
+describe('error requests', () => {
+  it('names the method and the path, with the /v1 base path and without the query string', async () => {
+    server.use(
+      http.get(`${API}/tenants/:tenantId/insights/reports`, () =>
+        HttpResponse.json({ detail: 'x' }, { status: 404 }),
+      ),
+    );
+    const api = client(credentials('signedIn'));
+    const error: unknown = await api
+      .call(
+        api.client.GET('/tenants/{tenantId}/insights/reports', {
+          params: { path: { tenantId: TENANT_A }, query: { from: '2026-11-01' } },
+        }),
+      )
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      kind: 'notFound',
+      details: {
+        request: { method: 'GET', path: `/v1/tenants/${TENANT_A}/insights/reports`, status: 404 },
+      },
+    });
+    expect(JSON.stringify(error)).not.toContain('2026-11-01');
+  });
+
+  it('names the request of a write that failed', async () => {
+    server.use(
+      http.put(`${API}/tenants/:tenantId/settings/github`, () =>
+        HttpResponse.json({ detail: 'x' }, { status: 500 }),
+      ),
+    );
+    await expect(
+      saveGithub(client(credentials('signedIn')), TENANT_A, ['acme/api']),
+    ).rejects.toMatchObject({
+      details: { request: { method: 'PUT', path: `/v1/tenants/${TENANT_A}/settings/github` } },
+    });
+  });
+
+  it('names the request it refused', async () => {
+    await expect(readOverview(client(credentials('none')), TENANT_A)).rejects.toMatchObject({
+      kind: 'refused',
+      details: {
+        request: { method: 'GET', path: `/v1/tenants/${TENANT_A}/code-quality/overview` },
+      },
+    });
+  });
+
+  it('carries no header or body', async () => {
+    server.use(
+      http.put(`${API}/tenants/:tenantId/settings/github`, () =>
+        HttpResponse.json({ detail: 'x' }, { status: 500 }),
+      ),
+    );
+    const error: unknown = await saveGithub(client(credentials('signedIn')), TENANT_A, [
+      'secret/repo',
+    ]).catch((e: unknown) => e);
+    const request = (error as { details: { request?: Record<string, unknown> } }).details.request;
+    expect(Object.keys(request ?? {}).sort()).toEqual(['method', 'path', 'status']);
+    expect(JSON.stringify(error)).not.toContain('secret/repo');
+    expect(JSON.stringify(error)).not.toContain('stale-token');
   });
 });

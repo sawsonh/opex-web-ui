@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { z } from 'zod';
@@ -87,6 +88,8 @@ export interface FormScenario {
   readonly tenantId?: TenantId | null;
   readonly storage?: Storage;
   readonly unsavedChanges?: UnsavedChanges;
+  /** Wraps the form, for a test that needs a provider around it. */
+  readonly wrap?: (form: ReactNode) => ReactNode;
 }
 
 /** Renders the sample form with Forms' environment as the shell provides it. */
@@ -96,28 +99,31 @@ export function renderForm(scenario: FormScenario = {}) {
   const submit = vi.fn(
     scenario.options?.submit ?? ((values: TeamSettings) => Promise.resolve(values)),
   );
+  const wrap = scenario.wrap ?? ((form: ReactNode) => form);
   const view = render(
-    <FormsProvider
-      value={{
-        failureOf: saveFailureOf,
-        draftOwner: scenario.draftOwner === undefined ? 'user-1' : scenario.draftOwner,
-        storage,
-        unsavedChanges,
-      }}
-    >
-      <AreaContextProvider
+    wrap(
+      <FormsProvider
         value={{
-          tenantId: scenario.tenantId ?? null,
-          today: '2026-08-22',
-          tenantName: null,
-          range: null,
-          signedInEmail: null,
-          may: () => false,
+          failureOf: saveFailureOf,
+          draftOwner: scenario.draftOwner === undefined ? 'user-1' : scenario.draftOwner,
+          storage,
+          unsavedChanges,
         }}
       >
-        <TeamSettingsForm options={{ ...scenario.options, submit }} />
-      </AreaContextProvider>
-    </FormsProvider>,
+        <AreaContextProvider
+          value={{
+            tenantId: scenario.tenantId ?? null,
+            today: '2026-08-22',
+            tenantName: null,
+            range: null,
+            signedInEmail: null,
+            may: () => false,
+          }}
+        >
+          <TeamSettingsForm options={{ ...scenario.options, submit }} />
+        </AreaContextProvider>
+      </FormsProvider>,
+    ),
   );
   return { ...view, user: userEvent.setup(), storage, unsavedChanges, submit };
 }

@@ -4,6 +4,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ApiClientProvider } from '../platform/api/apiClientContext';
+import { FailureDetailProvider } from '../shared/ui/FailureDetail';
+import { failureDetailEnabled } from './failureDetail';
 import { mutationDefaults, queryRetryDelay, shouldRetryQuery } from '../platform/api/queryDefaults';
 import {
   parseProfileConfig,
@@ -80,7 +82,9 @@ async function start(config: ProfileConfig, render: (app: ReactNode) => void) {
   render(
     <QueryClientProvider client={queryClient}>
       <ApiClientProvider value={api}>
-        <RouterProvider router={router} />
+        <FailureDetailProvider value={failureDetailEnabled(config)}>
+          <RouterProvider router={router} />
+        </FailureDetailProvider>
       </ApiClientProvider>
     </QueryClientProvider>,
   );

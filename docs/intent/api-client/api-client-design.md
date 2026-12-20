@@ -28,6 +28,7 @@ Principles:
 - One `openapi-fetch` client instance, created by the composition root with the `/v1` base path on the page's own origin. No absolute URL exists in any profile.
 - Every request carries an `AbortSignal` combining the caller's signal (from TanStack Query) with a 30-second timeout.
 - Responses are JSON. A non-JSON error body is treated as having no detail.
+- Every send carries an `X-Correlation-Id` header holding a new random UUID, including a replay after a `401`. `opex-web-api` adopts a well-formed value as the request's correlation ID, writes it on every log line for that request, and echoes it in the response's `X-Correlation-Id` header. The value names one attempt and carries nothing about the user or the session.
 
 ## Reaching the Client
 
@@ -107,6 +108,13 @@ demo request ──▶ 401 ──▶ invalidateDemoTenants(); demoRejected(); re
 
 Error bodies are RFC 9457 Problem Details. A validation problem lists its failures in `errors`, each with a `pointer` (a JSON Pointer into the request body, such as `/name`) or a `parameter` (a route or query parameter name), a `code`, and a `detail` sentence. The client turns them into `fieldErrors`, keyed by the pointer, or by the parameter name when there is no pointer, each key holding the `detail` sentences in order. An entry without a string `detail`, or with neither a pointer nor a parameter, is left out of `fieldErrors`. Forms' `fieldPathForApiError` receives these keys.
 
+Every `ApiError` for a request that was sent also carries a `reference` and a `request`:
+
+- `reference` is the correlation ID of the attempt that failed: the response's `X-Correlation-Id` when the response has one, otherwise the value the client sent. A request that gets no response (a timeout or a network failure) still has a reference, the one it was sent with.
+- `request` is the request's method, its path without the query string, such as `GET /v1/tenants/64656d6f0000000000000001/configuration`, and the response's status when one arrived. It never holds a header, a query parameter or a body.
+
+A `refused` error was never sent, so it has a `request` and no `reference`; an `aborted` error has neither. The reference is what the UI shows the user beside a failure, so that the message on screen can be found in the API's log (see App Shell, Failure Containment).
+
 Every error whose body is a JSON object also carries that body, as parsed, in `details.problem`, so an area can read its own problem types and extension members (for example, insights' `urn:opex:problem:insights-paused` with `resumesOn`). Area-specific meanings of an error are mapped by that area's `infrastructure` adapter from the `ApiError`; the API Client stays domain-free and never interprets `type` itself.
 
 ## Query Defaults
@@ -127,6 +135,7 @@ The API Client exports the TanStack Query defaults derived from its error classi
 | 401 recovery | One forced refresh, one replay, shared across concurrent requests | No retry; retry per request | Covers clock skew and early revocation without a refresh storm; a second 401 means the session is genuinely gone. |
 | How areas get the client | A React provider in `platform/api`, filled by the composition root | Areas creating their own clients; a module-level singleton | One client keeps one set of guards and one shared 401 refresh; a provider lets tests give each render its own client. |
 | Contract before the snapshot exists | Per-module `apiPaths.ts` transcribed from the API's LLDs | Waiting for the OAS; hand-written types in the domain | The API's designs fix the shapes now; keeping them in `infrastructure` and deleting them on generation confines the risk to the adapters. |
+| Correlating a failure with the API's log | A client-generated `X-Correlation-Id` on every send, carried on the `ApiError` as `reference` | Reading only the response's `X-Correlation-Id` header or the problem body's `correlationId` | A client-generated id exists even when no response arrives, so a timeout or network failure has a reference too; the API adopts and echoes a well-formed value, so both sides record the same id. |
 | Timeout | 30 seconds per request | Browser default (none) | A hung request otherwise leaves a panel loading forever; 30 s comfortably exceeds normal API latency. |
 
 ## Open Questions & Future Decisions
@@ -134,7 +143,6 @@ The API Client exports the TanStack Query defaults derived from its error classi
 ### Deferred
 1. Where the API publishes its OAS for `api:update` (URL or artifact), to be fixed with `opex-web-api`.
 2. The final set of demo-readable reporting and insights routes, for `DEMO_READ_ROUTES`, from `opex-web-api`'s OAS.
-3. Whether the API accepts a client-generated request id header for correlating UI errors with API logs.
 
 ## References
 

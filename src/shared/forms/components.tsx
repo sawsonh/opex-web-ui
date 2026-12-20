@@ -3,6 +3,7 @@ import { ConfirmDialog } from './dialogs';
 import { useController, useWatch, type FieldPath, type FieldValues } from 'react-hook-form';
 import { codePointLength, formatWait, overLimitMessage } from './limits';
 import type { SaveFailure } from './saveFailure';
+import { FailureDetail } from '../ui/FailureDetail';
 import type { ConfirmedForm } from './useConfirmedForm';
 
 interface FieldProps<Values extends FieldValues> {
@@ -261,6 +262,7 @@ function useNowAfter(at: number | null): number {
 
 /** Submit, its status, and what to do after a failure. */
 // @spec FORM-SAVE-001, FORM-SAVE-002, FORM-SAVE-005, FORM-SAVE-006, FORM-SAVE-007, FORM-SAVE-008
+// @spec FORM-SAVE-013
 export function SaveBar<Values extends FieldValues>({
   form,
   submitLabel = 'Save',
@@ -282,6 +284,9 @@ export function SaveBar<Values extends FieldValues>({
       {failure !== null && (status === 'failed' || status === 'conflict') && (
         <div role="alert">
           <p>{failureMessage(failure)}</p>
+          {(failure.kind === 'defect' ||
+            failure.kind === 'network' ||
+            failure.kind === 'server') && <FailureDetail trace={failure.trace} />}
           {retryable && (
             <button type="button" disabled={retryWaiting || submitting} onClick={form.retry}>
               Retry

@@ -12,6 +12,7 @@ Design: `api-client-design.md`
 - [x] **API-TRANS-001**: The API client shall send every request to the `/v1` base path on the page's own origin.
 - [x] **API-TRANS-002**: The API client shall abort any request that has not completed 30 seconds after it was sent, and reject it as `network` with `timedOut: true`.
 - [x] **API-TRANS-003**: When the caller's abort signal fires, the API client shall abort the request and reject it as `aborted`.
+- [x] **API-TRANS-004**: The API client shall send an `X-Correlation-Id` header on every send, holding a new random UUID for each send, including a replay after a `401`.
 
 ## Credentials
 
@@ -51,6 +52,8 @@ Design: `api-client-design.md`
 - [x] **API-ERR-003**: When a `429` response carries a `Retry-After` header, the API client shall include its value in seconds as `retryAfterSeconds`.
 - [x] **API-ERR-004**: If an error response body is not JSON, then the API client shall map the error with no detail rather than failing.
 - [x] **API-ERR-005**: When an error response body is a JSON object, the API client shall include it, as parsed, in the `ApiError` as `problem`.
+- [x] **API-ERR-006**: When a sent request fails as any `ApiError` kind other than `aborted`, the API client shall include in the `ApiError` a `reference` holding the response's `X-Correlation-Id` header value when the response has one, and otherwise the `X-Correlation-Id` value that send carried.
+- [x] **API-ERR-007**: When a request fails as any `ApiError` kind other than `aborted`, the API client shall include in the `ApiError` a `request` holding the request's method, its path, including the `/v1` base path and without the query string, and, when a response arrived, its status, and holding no header, query parameter or body.
 
 ## Query defaults
 

@@ -245,7 +245,10 @@ export function useConfirmedForm<Values extends FieldValues, Saved>(
         return;
       }
       if (next.kind === 'defect') {
-        console.error(`OpEx: a save failed unexpectedly: ${next.description}`);
+        const reference = next.trace?.reference;
+        console.error(
+          `OpEx: a save failed unexpectedly: ${next.description}${reference === undefined ? '' : ` (reference ${reference})`}`,
+        );
       }
       setRetryAvailableAt(
         next.kind === 'rateLimited' && next.retryAfterSeconds !== undefined

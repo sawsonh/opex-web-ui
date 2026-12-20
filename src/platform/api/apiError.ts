@@ -13,6 +13,15 @@ export type ApiErrorKind =
 /** Why the client refused to send a request (see the API Client's request guards). */
 export type RefusalReason = 'no-session' | 'demo' | 'tenant';
 
+/** The request an error belongs to: never a header, a query parameter or a body. */
+export interface FailedRequest {
+  readonly method: string;
+  /** The path, `/v1` included, without the query string. */
+  readonly path: string;
+  /** The response's status, when a response arrived. */
+  readonly status?: number;
+}
+
 export interface ApiErrorDetails {
   readonly reason?: RefusalReason;
   readonly status?: number;
@@ -22,6 +31,9 @@ export interface ApiErrorDetails {
   readonly timedOut?: boolean;
   /** The error's Problem Details body, as parsed, when it is a JSON object. */
   readonly problem?: Readonly<Record<string, unknown>>;
+  /** The correlation ID of the attempt that failed, for finding it in the API's log. */
+  readonly reference?: string;
+  readonly request?: FailedRequest;
 }
 
 /** The one error type callers of the API handle. Never carries request headers or tokens. */
