@@ -75,7 +75,7 @@ describe('rejected development tokens', () => {
   it('tell the developer to sign in again or restart the local stack', () => {
     const gateway = createLocalGateway({ identities, storage: memoryStorage() });
     expect(gateway.sessionEndedMessage).toBe(
-      'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh`.',
+      'This development token is no longer accepted: it expired, or the local stack restarted with new keys. Sign in again; if that fails, restart the local stack with `local/start.sh up`.',
     );
   });
 });
